@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>laraTweak — Prototype</title>
+  <style>
+    :root{
+      --bg:#050507; --bg2:#0b0b10; --card:#12121A; --card2:#181824; --line:#252536;
+      --text:#F5F3FF; --muted:#9A96AD; --purple:#A78BFA; --purple2:#7C3AED; --glow:#8B5CF6;
+      --good:#34D399; --warn:#FBBF24; --bad:#F87171;
+      --radius:22px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;height:100%;background:#000;color:var(--text);overflow:hidden}
+    body{display:flex;align-items:center;justify-content:center}
+    .phone{width:min(420px,100vw);height:min(860px,100vh);background:var(--bg);position:relative;overflow:hidden;border-radius:42px;box-shadow:0 30px 100px rgba(0,0,0,.7),0 0 0 1px #2a2438}
+    @media (max-width:480px){.phone{border-radius:0;height:100vh}}
+    .screen{position:absolute;inset:0;display:none;flex-direction:column}
+    .screen.active{display:flex}
+    /* Boot */
+    #boot{background:#000;align-items:center;justify-content:center;z-index:50}
+    .boot-stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .ios27{position:absolute;font-size:72px;font-weight:800;letter-spacing:-2px;color:#f5f5f7;filter:drop-shadow(0 0 24px rgba(167,139,250,.55));transition:none;white-space:nowrap}
+    .ios27 .glow{position:absolute;inset:-30px;background:radial-gradient(circle, rgba(139,92,246,.45), transparent 65%);filter:blur(10px);z-index:-1}
+    .jb{position:absolute;left:-120px;font-size:58px;filter:drop-shadow(0 0 18px rgba(167,139,250,.9));opacity:0}
+    .trail{position:absolute;height:4px;border-radius:4px;background:linear-gradient(90deg,transparent,rgba(167,139,250,.0),rgba(167,139,250,.9),rgba(255,255,255,.9));filter:blur(1px);opacity:0;transform-origin:left center}
+    .particle{position:absolute;width:6px;height:6px;border-radius:50%;background:#c4b5fd;box-shadow:0 0 10px #a78bfa;opacity:0}
+    .burst{position:absolute;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#fff,#a78bfa 35%,transparent 70%);transform:scale(0);opacity:0}
+    .boot-logo-wrap{position:absolute;display:flex;flex-direction:column;align-items:center;gap:14px;opacity:0;transform:scale(.7)}
+    .logo{width:96px;height:96px;border-radius:28px;background:linear-gradient(180deg,#2a1f45,#140f22);display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 0 0 1px #3f2f66, 0 20px 60px rgba(124,58,237,.35)}
+    .logo::before{content:"";position:absolute;inset:-18px;border-radius:40px;background:radial-gradient(circle,rgba(139,92,246,.45),transparent 68%);filter:blur(8px);z-index:-1}
+    .logo svg{width:58px;height:58px}
+    .brand{font-size:34px;font-weight:800;letter-spacing:-0.5px}
+    .brand span{color:var(--purple)}
+    .boot-sub{font-size:14px;color:#c4b5fd;letter-spacing:.4px}
+    .boot-status{position:absolute;bottom:86px;left:28px;right:28px}
+    .boot-status .row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px}
+    .bar{height:6px;background:#1a1a24;border-radius:999px;overflow:hidden}
+    .bar > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--purple2),var(--purple));border-radius:999px;box-shadow:0 0 18px rgba(139,92,246,.8);transition:width .35s ease}
+    .boot-steps{position:absolute;bottom:130px;left:28px;right:28px;font-size:12px;color:#8e89a3;min-height:18px}
+    /* App layout */
+    .app{background:radial-gradient(120% 60% at 50% -10%, #2a1a4a 0%, transparent 60%), var(--bg);}
+    .top{padding:54px 22px 10px;display:flex;align-items:flex-start;justify-content:space-between}
+    .title{font-size:32px;font-weight:800;letter-spacing:-.6px;margin:0}
+    .title small{display:block;font-size:13px;color:var(--muted);font-weight:500;margin-top:5px;letter-spacing:0}
+    .avatar{width:42px;height:42px;border-radius:14px;background:linear-gradient(180deg,#2a1f45,#171426);display:flex;align-items:center;justify-content:center;border:1px solid #352a52}
+    .content{flex:1;overflow:auto;padding:6px 18px 100px}
+    .content::-webkit-scrollbar{display:none}
+    .hero{background:linear-gradient(135deg,#1d1533 0%, #12121a 55%, #171328 100%);border:1px solid #2f2548;border-radius:28px;padding:20px;position:relative;overflow:hidden;margin-bottom:16px}
+    .hero::after{content:"";position:absolute;right:-20px;top:-20px;width:160px;height:160px;background:radial-gradient(circle,rgba(167,139,250,.35),transparent 65%);filter:blur(4px)}
+    .hero .row{display:flex;align-items:center;gap:16px}
+    .hero .logo{width:72px;height:72px;border-radius:22px;flex:0 0 auto}
+    .hero h2{margin:0;font-size:24px;font-weight:800}
+    .hero h2 span{color:var(--purple)}
+    .pill{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 10px;background:rgba(52,211,153,.12);color:#86efac;border-radius:999px;font-size:12px;font-weight:600}
+    .pill i{width:7px;height:7px;background:#34d399;border-radius:50%;box-shadow:0 0 10px #34d399}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+    .card .label{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+    .card .value{font-size:26px;font-weight:800}
+    .card .meta{font-size:12px;color:#8f8aa0;margin-top:6px}
+    .ic{width:28px;height:28px;border-radius:9px;background:#1f1830;color:var(--purple);display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+    .section-title{font-size:15px;font-weight:700;margin:8px 4px 12px;color:#ddd7f2}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+    .action{background:linear-gradient(180deg,#171724,#12121a);border:1px solid #2a2a3a;border-radius:20px;padding:16px;cursor:pointer;transition:transform .15s ease, border-color .2s}
+    .action:active{transform:scale(.97)}
+    .action:hover{border-color:#4a3a72}
+    .action .aic{width:40px;height:40px;border-radius:13px;background:linear-gradient(180deg,#3a2766,#271a45);display:flex;align-items:center;justify-content:center;margin-bottom:12px;color:#d6c7ff;font-size:18px}
+    .action b{display:block;font-size:14px;margin-bottom:4px}
+    .action span{font-size:12px;color:var(--muted);line-height:1.35}
+    .list{display:flex;flex-direction:column;gap:10px}
+    .rowitem{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 14px;display:flex;align-items:center;gap:14px}
+    .rowitem .ric{width:42px;height:42px;border-radius:14px;background:#1d1730;color:#cdb8ff;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+    .rowitem .grow{flex:1;min-width:0}
+    .rowitem b{display:block;font-size:15px;margin-bottom:3px}
+    .rowitem p{margin:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tag{font-size:11px;padding:6px 10px;border-radius:999px;background:#1e1a2b;color:#c9b8ff;border:1px solid #3a2f57;white-space:nowrap}
+    .tag.good{background:rgba(52,211,153,.1);color:#86efac;border-color:rgba(52,211,153,.25)}
+    .tag.warn{background:rgba(251,191,36,.1);color:#fcd34d;border-color:rgba(251,191,36,.25)}
+    .tag.bad{background:rgba(248,113,113,.1);color:#fca5a5;border-color:rgba(248,113,113,.25)}
+    /* tabs */
+    .tabs{position:absolute;left:14px;right:14px;bottom:14px;height:72px;background:rgba(18,18,26,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid #2a2a3a;border-radius:26px;display:flex;align-items:center;justify-content:space-around;padding:0 8px;z-index:20}
+    .tab{display:flex;flex-direction:column;align-items:center;gap:5px;color:#7f7a90;font-size:10px;font-weight:600;width:64px;cursor:pointer;transition:color .2s, transform .15s}
+    .tab .tic{font-size:20px;line-height:1}
+    .tab.active{color:#d8caff}
+    .tab.active .tic{filter:drop-shadow(0 0 10px rgba(167,139,250,.7))}
+    .tab:active{transform:scale(.92)}
+    /* sources */
+    .input-row{display:flex;gap:10px;margin-bottom:14px}
+    .input{flex:1;background:#14141d;border:1px solid #2b2b3a;color:var(--text);padding:14px 14px;border-radius:16px;font-size:14px;outline:none}
+    .input:focus{border-color:#6d4db8;box-shadow:0 0 0 4px rgba(124,58,237,.12)}
+    .btn{background:linear-gradient(180deg,#7c3aed,#6d28d9);color:white;border:none;padding:14px 18px;border-radius:16px;font-weight:700;font-size:14px;cursor:pointer}
+    .btn:active{transform:scale(.98)}
+    .btn.sec{background:#1c1c27;border:1px solid #333347;color:#e9e4f7}
+    .toggle{width:48px;height:30px;background:#3a2f5e;border-radius:999px;position:relative;flex:0 0 auto;cursor:pointer;transition:background .2s}
+    .toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;background:white;border-radius:50%;transition:transform .2s}
+    .toggle.on{background:#7c3aed}
+    .toggle.on::after{transform:translateX(18px)}
+    /* log */
+    .logbox{background:#0c0c11;border:1px solid #242433;border-radius:18px;padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.7;color:#bdb7cf;min-height:280px;white-space:pre-wrap}
+    .logbox .ok{color:#86efac}.logbox .warn{color:#fcd34d}.logbox .bad{color:#fca5a5}.logbox .dim{color:#7e7992}
+    /* modal */
+    .modal{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:40}
+    .modal.show{display:flex}
+    .sheet{background:#14141c;border:1px solid #2f2f42;border-radius:28px 28px 0 0;padding:18px 18px 28px;width:100%;animation:sheet .25s ease}
+    @keyframes sheet{from{transform:translateY(40px);opacity:.5}to{transform:translateY(0);opacity:1}}
+    .sheet h3{margin:6px 0 6px;font-size:22px}
+    .sheet p{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
+    .grab{width:42px;height:5px;background:#3a3a4d;border-radius:99px;margin:0 auto 8px}
+    .field{width:100%;background:#0f0f16;border:1px solid #2f2f42;color:var(--text);padding:14px;border-radius:14px;font-size:14px;margin-bottom:12px}
+    .sheet .btn{width:100%;margin-top:6px}
+    .small{font-size:12px;color:var(--muted);margin-top:10px;text-align:center}
+  </style>
+</head>
+<body>
+<div class="phone">
+  <!-- BOOT -->
+  <div class="screen active" id="boot">
+    <div class="boot-stage" id="bootStage">
+      <div class="trail" id="trail"></div>
+      <div class="ios27" id="ios27"><div class="glow"></div>iOS 27</div>
+      <div class="jb" id="jb">
+        <svg width="86" height="86" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="jg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E9D5FF"/><stop offset="100%" stop-color="#7C3AED"/></linearGradient></defs>
+          <path d="M50 10 L58 28 L78 20 L68 40 L90 52 L68 60 L76 82 L56 68 L50 90 L44 68 L24 82 L32 60 L10 52 L32 40 L22 20 L42 28 Z" fill="url(#jg)" />
+          <circle cx="50" cy="52" r="10" fill="#050507"/>
+          <path d="M44 52 L49 57 L57 46" stroke="#c4b5fd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="burst" id="burst"></div>
+      <div class="boot-logo-wrap" id="bootLogo">
+        <div class="logo" aria-label="laraTweak logo">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F3EEFF"/><stop offset="100%" stop-color="#A78BFA"/></linearGradient></defs>
+            <path d="M18 14 H28 V42 H44 V50 H18 Z" fill="url(#lg)" />
+            <path d="M40 18 L48 18 L42 34 L34 34 Z" fill="#A78BFA" opacity=".9"/>
+          </svg>
+        </div>
+        <div class="brand">lara<span>Tweak</span></div>
+        <div class="boot-sub" id="bootSub">System initialized</div>
+      </div>
+      <div class="boot-steps" id="bootStep">Initializing laraTweak…</div>
+      <div class="boot-status">
+        <div class="row"><span id="bootPhase">Запуск</span><span id="bootPct">0%</span></div>
+        <div class="bar"><i id="bootBar"></i></div>
+      </div>
+    </div>
+  </div>
+  <!-- APP -->
+  <div class="screen app" id="app">
+    <div class="top">
+      <div>
+        <h1 class="title" id="pageTitle">laraTweak <small id="pageSub">Premium tweak manager</small></h1>
+      </div>
+      <div class="avatar" title="Тока">
+        <svg viewBox="0 0 64 64" width="30" height="30" fill="none"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F3EEFF"/><stop offset="100%" stop-color="#A78BFA"/></linearGradient></defs><path d="M18 14 H28 V42 H44 V50 H18 Z" fill="url(#ag)"/></svg>
+      </div>
+    </div>
+
+    <div class="content" id="tab-dashboard">
+      <div class="hero">
+        <div class="row">
+          <div class="logo"><svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F3EEFF"/><stop offset="100%" stop-color="#A78BFA"/></linearGradient></defs><path d="M18 14 H28 V42 H44 V50 H18 Z" fill="url(#lg2)"/><path d="M40 18 L48 18 L42 34 L34 34 Z" fill="#A78BFA" opacity=".9"/></svg></div>
+          <div>
+            <h2>lara<span>Tweak</span></h2>
+            <div class="pill"><i></i> System initialized</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card"><div class="label"><span class="ic">◉</span>System Status</div><div class="value" style="font-size:20px;color:#86efac">Ready</div><div class="meta">Engine checked safely</div></div>
+        <div class="card"><div class="label"><span class="ic">⬒</span>Installed</div><div class="value">12</div><div class="meta">Tweaks active</div></div>
+        <div class="card"><div class="label"><span class="ic">↻</span>Updates</div><div class="value">3</div><div class="meta">Available now</div></div>
+        <div class="card"><div class="label"><span class="ic">▣</span>Repositories</div><div class="value">4</div><div class="meta">Sources connected</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="label"><span class="ic">⌁</span>Device</div>
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div><div style="font-weight:700">iPhone</div><div class="meta">Model detected automatically</div></div>
+          <div style="text-align:right"><div style="font-weight:700;color:#d8caff">iOS 27.0</div><div class="meta">Compatible</div></div>
+        </div>
+      </div>
+
+      <div class="section-title">Быстрые действия</div>
+      <div class="actions">
+        <div class="action" onclick="showTab('tweaks')"><div class="aic">✦</div><b>Browse Tweaks</b><span>Каталог и поиск по репозиториям</span></div>
+        <div class="action" onclick="showTab('sources')"><div class="aic">⎘</div><b>Manage Sources</b><span>Добавить, обновить, проверить URL</span></div>
+        <div class="action" onclick="showTab('installed')"><div class="aic">☰</div><b>Installed Tweaks</b><span>Управление и удаление</span></div>
+        <div class="action" onclick="showTab('logs')"><div class="aic">≡</div><b>System Logs</b><span>Диагностика и статусы</span></div>
+      </div>
+    </div>
+
+    <div class="content" id="tab-tweaks" style="display:none">
+      <div class="input-row">
+        <input class="input" placeholder="Поиск твиков…" oninput="filterTweaks(this.value)" />
+        <button class="btn sec" onclick="toast('Обновление каталога…')">↻</button>
+      </div>
+      <div class="section-title">Каталог</div>
+      <div class="list" id="tweakList">
+        <div class="rowitem" data-name="NetHUD speed status bar"><div class="ric">📶</div><div class="grow"><b>NetHUD</b><p>Скорость сети в статус-баре</p></div><span class="tag good">Install</span></div>
+        <div class="rowitem" data-name="Atria layout home screen"><div class="ric">⌗</div><div class="grow"><b>Atria</b><p>Сетка и layout домашнего экрана</p></div><span class="tag">Get</span></div>
+        <div class="rowitem" data-name="Cylinder animation icons"><div class="ric">◎</div><div class="grow"><b>Cylinder</b><p>Анимации страниц иконок</p></div><span class="tag">Get</span></div>
+        <div class="rowitem" data-name="MilkyWay windows multitask"><div class="ric">▢</div><div class="grow"><b>MilkyWay</b><p>Окна приложений и multitasking</p></div><span class="tag warn">Update</span></div>
+        <div class="rowitem" data-name="Themes icons snowboard"><div class="ric">❖</div><div class="grow"><b>Themes</b><p>Темы иконок (SnowBoard/Anemone)</p></div><span class="tag">Get</span></div>
+        <div class="rowitem" data-name="Fonts system"><div class="ric">A</div><div class="grow"><b>Fonts</b><p>Системные и кастомные шрифты</p></div><span class="tag">Get</span></div>
+      </div>
+    </div>
+
+    <div class="content" id="tab-installed" style="display:none">
+      <div class="section-title">Установленные твики</div>
+      <div class="list">
+        <div class="rowitem"><div class="ric">📶</div><div class="grow"><b>NetHUD</b><p>Активен • v1.0</p></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+        <div class="rowitem"><div class="ric">◎</div><div class="grow"><b>Cylinder</b><p>Активен • v1.2</p></div><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+        <div class="rowitem"><div class="ric">▢</div><div class="grow"><b>MilkyWay</b><p>Обновление доступно</p></div><span class="tag warn">Update</span></div>
+        <div class="rowitem"><div class="ric">A</div><div class="grow"><b>Fonts</b><p>Выключен</p></div><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+      </div>
+    </div>
+    <div class="content" id="tab-sources" style="display:none">
+      <div class="section-title">Репозитории</div>
+      <div class="input-row">
+        <input class="input" id="repoUrl" placeholder="https://example.com/repo.json" />
+        <button class="btn" onclick="addRepo()">Add</button>
+      </div>
+      <div class="actions" style="grid-template-columns:1fr 1fr;margin-bottom:14px">
+        <button class="btn sec" onclick="toast('Проверяю все источники…')">Refresh All</button>
+        <button class="btn sec" onclick="toast('Проверка URL…')">Check URL</button>
+      </div>
+      <div class="list" id="repoList">
+        <div class="rowitem"><div class="ric">▣</div><div class="grow"><b>laraTweak Official</b><p>https://repo.laratweak.app/index.json</p></div><span class="tag good">Active</span></div>
+        <div class="rowitem"><div class="ric">▣</div><div class="grow"><b>Jinsb Built-in Source</b><p>Локальный встроенный источник</p></div><span class="tag good">Active</span></div>
+        <div class="rowitem"><div class="ric">▣</div><div class="grow"><b>Community Themes</b><p>https://themes.example.com/repo.json</p></div><span class="tag warn">Check</span></div>
+      </div>
+      <div class="small">Добавляй только источники, которым доверяешь.</div>
+    </div>
+
+    <div class="content" id="tab-logs" style="display:none">
+      <div class="section-title">Состояние загрузки / диагностика</div>
+      <div class="list" style="margin-bottom:14px">
+        <div class="rowitem"><div class="ric">✓</div><div class="grow"><b>iOS Compatibility</b><p>Проверка версии iOS</p></div><span class="tag good">Success</span></div>
+        <div class="rowitem"><div class="ric">✓</div><div class="grow"><b>Device Detection</b><p>Модель iPhone определена</p></div><span class="tag good">Success</span></div>
+        <div class="rowitem"><div class="ric">✓</div><div class="grow"><b>Engine Components</b><p>Безопасная проверка</p></div><span class="tag good">Success</span></div>
+        <div class="rowitem"><div class="ric">✓</div><div class="grow"><b>Repositories</b><p>Локальная база загружена</p></div><span class="tag good">Success</span></div>
+      </div>
+      <div class="section-title">Лог</div>
+      <div class="logbox" id="logbox"><span class="dim">[00:39:01]</span> Initializing laraTweak…
+<span class="dim">[00:39:01]</span> Detecting device… <span class="ok">OK</span>
+<span class="dim">[00:39:01]</span> Checking iOS compatibility… <span class="ok">OK</span>
+<span class="dim">[00:39:02]</span> Checking system components… <span class="ok">OK</span>
+<span class="dim">[00:39:02]</span> Initializing extension engine… <span class="ok">safe check passed</span>
+<span class="dim">[00:39:02]</span> Loading local tweak database… <span class="ok">OK</span>
+<span class="dim">[00:39:03]</span> Loading repositories… <span class="ok">4 sources</span>
+<span class="dim">[00:39:03]</span> Checking updates… <span class="warn">3 updates</span>
+<span class="dim">[00:39:04]</span> <span class="ok">laraTweak initialized successfully!</span></div>
+      <div style="height:12px"></div>
+      <div class="actions">
+        <button class="btn sec" onclick="copyLog()">Copy Log</button>
+        <button class="btn sec" onclick="toast('Экспорт лога…')">Export</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="dashboard" onclick="showTab('dashboard')"><div class="tic">⌂</div><div>Home</div></div>
+      <div class="tab" data-tab="tweaks" onclick="showTab('tweaks')"><div class="tic">✦</div><div>Tweaks</div></div>
+      <div class="tab" data-tab="sources" onclick="showTab('sources')"><div class="tic">▣</div><div>Sources</div></div>
+      <div class="tab" data-tab="installed" onclick="showTab('installed')"><div class="tic">☰</div><div>Installed</div></div>
+      <div class="tab" data-tab="logs" onclick="showTab('logs')"><div class="tic">≡</div><div>Logs</div></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal" onclick="if(event.target===this)this.classList.remove('show')">
+    <div class="sheet">
+      <div class="grab"></div>
+      <h3 id="modalTitle">Сообщение</h3>
+      <p id="modalText"></p>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">Ок</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const bootSteps = [
+    ['Запуск приложения', 'Initializing laraTweak…', 8],
+    ['Проверка версии iOS', 'Checking iOS compatibility…', 18],
+    ['Определение устройства', 'Detecting device…', 28],
+    ['Проверка компонентов', 'Checking system components…', 40],
+    ['Совместимость движка', 'Checking extension engine…', 52],
+    ['Инициализация', 'Initializing extension engine…', 62],
+    ['Локальная база', 'Loading tweak database…', 74],
+    ['Репозитории', 'Loading repositories…', 84],
+    ['Обновления', 'Checking updates…', 94],
+    ['Готово', 'Ready!', 100],
+  ];
+
+  function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+  function setProgress(phase, text, pct){
+    document.getElementById('bootPhase').textContent = phase;
+    document.getElementById('bootStep').textContent = text;
+    document.getElementById('bootPct').textContent = pct + '%';
+    document.getElementById('bootBar').style.width = pct + '%';
+  }
+
+  async function runBoot(){
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ios = document.getElementById('ios27');
+    const jb = document.getElementById('jb');
+    const trail = document.getElementById('trail');
+    const burst = document.getElementById('burst');
+    const logo = document.getElementById('bootLogo');
+    const sub = document.getElementById('bootSub');
+
+    // preload progress during animation
+    let step = 0;
+    const progTimer = setInterval(()=>{
+      if(step < bootSteps.length){ const s = bootSteps[step++]; setProgress(s[0], s[1], s[2]); }
+    }, 380);
+
+    if (reduce){
+      ios.style.opacity='0'; jb.style.opacity='0'; logo.style.opacity='1'; logo.style.transform='scale(1)';
+      setProgress('Готово','Ready!',100); await sleep(900);
+    } else {
+      // Scene 1: iOS 27 appears
+      ios.style.opacity = '0'; ios.style.transform = 'translateX(-20px) scale(.9)';
+      ios.animate([
+        {opacity:0, transform:'translateX(-20px) scale(.92)', filter:'blur(6px)'},
+        {opacity:1, transform:'translateX(0px) scale(1)', filter:'blur(0px)'}
+      ], {duration:700, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards'});
+      await sleep(850);
+
+      // Scene 2: iOS runs right, jailbreak appears left
+      jb.style.opacity = '1';
+      jb.animate([
+        {transform:'translateX(-140px) translateY(10px) scale(.8)', opacity:0, filter:'blur(2px)'},
+        {transform:'translateX(-20px) translateY(0px) scale(1)', opacity:1, filter:'blur(0px)'}
+      ], {duration:700, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards'});
+      const runAway = ios.animate([
+        {transform:'translateX(0px)'},
+        {transform:'translateX(140px)'}
+      ], {duration:1200, easing:'cubic-bezier(.4,0,.8,1)', fill:'forwards'});
+      await sleep(250);
+      // particles
+      spawnParticles();
+      await sleep(700);
+
+      // Scene 3: chase
+      trail.style.opacity = '1';
+      trail.style.top = 'calc(50% + 10px)';
+      trail.style.left = '10%';
+      trail.style.width = '220px';
+      trail.animate([
+        {opacity:0, transform:'scaleX(.2)'},
+        {opacity:.9, transform:'scaleX(1)'},
+        {opacity:0, transform:'scaleX(1.1)'}
+      ], {duration:700, easing:'ease-out', fill:'forwards'});
+
+      jb.animate([
+        {transform:'translateX(-20px) translateY(0px) scale(1)'},
+        {transform:'translateX(95px) translateY(-6px) scale(1.05)'}
+      ], {duration:650, easing:'cubic-bezier(.2,.9,.1,1)', fill:'forwards'});
+      ios.animate([
+        {transform:'translateX(140px)'},
+        {transform:'translateX(185px) scale(.96)'}
+      ], {duration:650, easing:'cubic-bezier(.3,.8,.2,1)', fill:'forwards'});
+      await sleep(620);
+
+      // Scene 4: capture / burst
+      burst.style.opacity = '1';
+      burst.animate([
+        {transform:'scale(.2)', opacity:0},
+        {transform:'scale(18)', opacity:.95, offset:.35},
+        {transform:'scale(28)', opacity:0}
+      ], {duration:750, easing:'ease-out', fill:'forwards'});
+      ios.animate([{opacity:1, filter:'blur(0px)'},{opacity:0, filter:'blur(10px)'}], {duration:220, fill:'forwards'});
+      jb.animate([{opacity:1, transform:'translateX(95px) scale(1.05)'},{opacity:0, transform:'translateX(110px) scale(.7)'}], {duration:260, fill:'forwards'});
+      await sleep(220);
+
+      // logo reveal
+      sub.textContent = 'System initialized';
+      logo.animate([
+        {opacity:0, transform:'scale(.65)', filter:'blur(10px)'},
+        {opacity:1, transform:'scale(1)', filter:'blur(0px)'}
+      ], {duration:800, easing:'cubic-bezier(.16,1,.3,1)', fill:'forwards'});
+      await sleep(1200);
+
+      // Scene 5: fade out to dashboard
+      document.getElementById('boot').animate([{opacity:1},{opacity:0}], {duration:420, easing:'ease-in-out', fill:'forwards'});
+      await sleep(420);
+    }
+    clearInterval(progTimer);
+    setProgress('Готово','Ready!',100);
+    document.getElementById('boot').classList.remove('active');
+    document.getElementById('app').classList.add('active');
+  }
+
+  function spawnParticles(){
+    const stage = document.getElementById('bootStage');
+    for(let i=0;i<18;i++){
+      const p = document.createElement('div'); p.className='particle';
+      p.style.left = (30 + Math.random()*45) + '%';
+      p.style.top = (42 + Math.random()*16) + '%';
+      stage.appendChild(p);
+      const dx = 40 + Math.random()*140;
+      const dy = (Math.random()-.5)*90;
+      p.animate([
+        {opacity:0, transform:'translate(0,0) scale(.6)'},
+        {opacity:.9, offset:.2},
+        {opacity:0, transform:`translate(${dx}px,${dy}px) scale(.2)`}
+      ], {duration:700+Math.random()*500, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards'});
+      setTimeout(()=>p.remove(), 1400);
+    }
+  }
+
+  function showTab(name){
+    ['dashboard','tweaks','installed','sources','logs'].forEach(t=>{
+      document.getElementById('tab-'+t).style.display = (t===name)?'block':'none';
+      document.querySelector('.tab[data-tab="'+t+'"]').classList.toggle('active', t===name);
+    });
+    const titles = {dashboard:['laraTweak','Premium tweak manager'], tweaks:['Tweaks','Каталог и установка'], installed:['Installed','Установленные твики'], sources:['Sources','Менеджер репозиториев'], logs:['Logs','Диагностика и состояние']};
+    document.getElementById('pageTitle').childNodes[0].textContent = titles[name][0] + ' ';
+    document.getElementById('pageSub').textContent = titles[name][1];
+  }
+
+  function toast(msg){
+    document.getElementById('modalTitle').textContent = 'laraTweak';
+    document.getElementById('modalText').textContent = msg;
+    document.getElementById('modal').classList.add('show');
+  }
+  function addRepo(){
+    const url = document.getElementById('repoUrl').value.trim();
+    if(!url){ toast('Введи URL репозитория.'); return; }
+    if(!/^https?:\/\//i.test(url)){ toast('Нужен нормальный http/https URL.'); return; }
+    const row = document.createElement('div'); row.className='rowitem';
+    row.innerHTML = '<div class="ric">▣</div><div class="grow"><b>Custom Source</b><p>'+url.replace(/</g,'&lt;')+'</p></div><span class="tag warn">Checking</span>';
+    document.getElementById('repoList').prepend(row);
+    document.getElementById('repoUrl').value='';
+    setTimeout(()=>{ row.querySelector('.tag').className='tag good'; row.querySelector('.tag').textContent='Active'; }, 900);
+  }
+  function filterTweaks(q){
+    q=q.toLowerCase();
+    document.querySelectorAll('#tweakList .rowitem').forEach(r=>{
+      r.style.display = r.dataset.name.toLowerCase().includes(q) ? 'flex' : 'none';
+    });
+  }
+  function copyLog(){ navigator.clipboard && navigator.clipboard.writeText(document.getElementById('logbox').innerText); toast('Лог скопирован.'); }
+
+  // Play boot only on cold open (this page load). Returning from background in real app would be handled natively.
+  runBoot();
+</script>
+</body>
+</html>

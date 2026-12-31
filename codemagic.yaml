@@ -1,0 +1,38 @@
+workflows:
+  ios-laratweak:
+    name: laraTweak iOS (arm64e)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        XCODE_PROJECT: "jinsb.xcodeproj"
+        XCODE_SCHEME: "jinsb"
+        BUNDLE_ID: "com.laratweak.app"
+      xcode: latest
+    scripts:
+      - name: Prepare source
+        script: |
+          set -e
+          python3 tools/make_source.py source --inline jinsb/default_source.json >/dev/null || true
+      - name: Build unsigned .app
+        script: |
+          set -e
+          xcodebuild -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            ARCHS=arm64e ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package IPA
+        script: |
+          set -e
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 2 -name '*.app' | head -n 1)
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry laraTweak.ipa Payload
+          mkdir -p artifacts
+          mv laraTweak.ipa artifacts/
+    artifacts:
+      - artifacts/*.ipa
+      - build/Build/Products/Release-iphoneos/*.app
