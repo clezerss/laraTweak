@@ -34,7 +34,7 @@ void app_log(const char *line) {
         if (atomic_exchange(&last, m) != m) { struct tm tm; localtime_r(&now, &tm); char t[48]; strftime(t, sizeof t, "[TIME] %Y-%m-%d %H:%M", &tm); fprintf(gLogFile, "%s\n", t); } }
     if (gLogFile) { fprintf(gLogFile, "%s\n", line); fflush(gLogFile); if (!strncmp(line, "[INJ]", 5) || !strncmp(line, "[HOOK]", 6) || !strncmp(line, "[K]", 3) || !strncmp(line, "===", 3)) fcntl(fileno(gLogFile), F_FULLFSYNC); }
     pthread_mutex_unlock(&fl);
-    NSLog(@"[jinsb] %s", line);
+    NSLog(@"[laraTweak] %s", line);
     NSString *s = [NSString stringWithUTF8String:line] ?: @"(non-utf8 line)";
     @synchronized (gLog) { [gLog appendFormat:@"%@\n", s]; if (gLog.length > 1500000) [gLog deleteCharactersInRange:NSMakeRange(0, 500000)]; }
     dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:AppLogDidChange object:nil]; });
@@ -98,7 +98,7 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
 - (BOOL)busy { return _busy; }
 - (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title = @"jinsb"; self.view.backgroundColor = UIColor.systemBackgroundColor;
+    [super viewDidLoad]; self.title = @"laraTweak"; self.view.backgroundColor = UIColor.systemBackgroundColor;
     _tv = [[UITextView alloc] initWithFrame:self.view.bounds]; _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.editable = NO; _tv.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightRegular]; [self.view addSubview:_tv];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"] style:UIBarButtonItemStylePlain target:self action:@selector(openSettings)];
@@ -222,15 +222,15 @@ void inject_in_background(void (^done)(NSString *why)) {
     dispatch_async(dispatch_get_main_queue(), ^{
         prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
         if (g_rl_ready) { done(nil); return; }
-        if (unsettled && !c.busy) { app_log("[INJ] shortcut: skipped, the last run ended during or just after an injection"); done(T(@"jinsb was closed during an injection or right after it. Open jinsb and tap Inject.")); return; }
+        if (unsettled && !c.busy) { app_log("[INJ] shortcut: skipped, the last run ended during or just after an injection"); done(T(@"laraTweak was closed during an injection or right after it. Open laraTweak and tap Inject.")); return; }
         app_log("[INJ] shortcut: injecting in the background");
         UIApplication *app = UIApplication.sharedApplication; __block UIBackgroundTaskIdentifier task = [app beginBackgroundTaskWithName:@"inject" expirationHandler:^{ app_log("[INJ] shortcut: iOS ends the background time"); [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }];
         [c loadViewIfNeeded]; g_inj_latest = CFAbsoluteTimeGetCurrent() + ([NSProcessInfo.processInfo.arguments containsObject:@"late"] ? 1 : 16);
         [c injectThen:^{
             g_inj_latest = 0;
             NSString *why = nil;
-            if (!g_rl_ready) why = T(@"The injection failed. Open jinsb to see the log.");
-            else if (!g_rl_keepalive && app.applicationState == UIApplicationStateBackground) { rl_hooks_remove_all(); why = T(@"iOS does not let jinsb run in the background. Open jinsb instead."); }
+            if (!g_rl_ready) why = T(@"The injection failed. Open laraTweak to see the log.");
+            else if (!g_rl_keepalive && app.applicationState == UIApplicationStateBackground) { rl_hooks_remove_all(); why = T(@"iOS does not let laraTweak run in the background. Open laraTweak instead."); }
             done(why); if (task != UIBackgroundTaskInvalid) { [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }
         }];
     });

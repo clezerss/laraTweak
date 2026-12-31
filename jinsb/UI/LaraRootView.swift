@@ -27,29 +27,53 @@ struct LaraRootView: View {
 struct MainTabView: View {
     @ObservedObject var startup: StartupManager
     @Binding var selectedTab: Int
+    @State private var previousTab: Int = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            TabView(selection: $selectedTab) {
-                DashboardView(startup: startup, selectedTab: $selectedTab)
-                    .tag(0)
-                TweaksCatalogView()
-                    .tag(1)
-                SourcesView()
-                    .tag(2)
-                InstalledTweaksView()
-                    .tag(3)
-                LogsView(startup: startup)
-                    .tag(4)
+            GeometryReader { geo in
+                ZStack {
+                    tabPage(0) { DashboardView(startup: startup, selectedTab: $selectedTab) }
+                    tabPage(1) { TweaksCatalogView() }
+                    tabPage(2) { SourcesView() }
+                    tabPage(3) { InstalledTweaksView() }
+                    tabPage(4) { LogsView(startup: startup) }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
             }
-            .toolbar(.hidden, for: .tabBar)
 
-            LaraTabBar(selected: $selectedTab)
+            LaraTabBar(selected: Binding(
+                get: { selectedTab },
+                set: { newValue in
+                    let old = selectedTab
+                    guard newValue != old else { return }
+                    previousTab = old
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                        selectedTab = newValue
+                    }
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                }
+            ))
                 .padding(.horizontal, 14)
-                .padding(.bottom, 10)
+                .padding(.bottom, 6)
         }
         .ignoresSafeArea(.keyboard)
         .background(LaraTheme.bgGradient.ignoresSafeArea())
+    }
+
+    @ViewBuilder
+    private func tabPage<Content: View>(_ index: Int, @ViewBuilder content: () -> Content) -> some View {
+        let isActive = selectedTab == index
+        let direction: CGFloat = index > previousTab ? 1 : -1
+        let offset: CGFloat = isActive ? 0 : (index < selectedTab ? -40 : 40)
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .opacity(isActive ? 1 : 0)
+            .offset(x: isActive ? 0 : offset)
+            .scaleEffect(isActive ? 1 : 0.985)
+            .allowsHitTesting(isActive)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: selectedTab)
     }
 }
 
@@ -68,8 +92,7 @@ struct LaraTabBar: View {
             ForEach(items, id: \.2) { item in
                 let active = selected == item.2
                 Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) { selected = item.2 }
-                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    selected = item.2
                 } label: {
                     VStack(spacing: 5) {
                         Image(systemName: item.0)

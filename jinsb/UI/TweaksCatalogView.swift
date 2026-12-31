@@ -1,6 +1,15 @@
 import SwiftUI
 import UIKit
 
+struct TweakSetting: Identifiable, Codable, Hashable {
+    var id: String { key }
+    let key: String
+    var title: String
+    var type: String // toggle, slider
+    var boolValue: Bool
+    var doubleValue: Double
+}
+
 struct TweakItem: Identifiable, Codable, Hashable {
     var id: String { name }
     let name: String
@@ -11,6 +20,7 @@ struct TweakItem: Identifiable, Codable, Hashable {
     var installed: Bool
     var enabled: Bool
     var hasUpdate: Bool
+    var settings: [TweakSetting]
 }
 
 enum TweakFilter: String, CaseIterable {
@@ -27,7 +37,7 @@ final class TweaksStore: ObservableObject {
     @Published var selected: TweakItem? = nil
     @Published var message: String? = nil
 
-    private let key = "lara.catalog.items"
+    private let key = "lara.catalog.items.v2"
 
     init() { load() }
 
@@ -35,22 +45,52 @@ final class TweaksStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: key),
            let decoded = try? JSONDecoder().decode([TweakItem].self, from: data), !decoded.isEmpty {
             items = decoded
+            // merge any new tweaks from defaults (upgrade-safe)
+            let defaults = Self.defaultItems()
+            var changed = false
+            for def in defaults {
+                if !items.contains(where: { $0.name == def.name }) { items.append(def); changed = true }
+                if let idx = items.firstIndex(where: { $0.name == def.name }), items[idx].settings.isEmpty {
+                    items[idx].settings = def.settings; changed = true
+                }
+            }
+            if changed { save() }
         } else {
-            items = [
-                TweakItem(name: "NetHUD", desc: "Скорость сети в статус-баре", icon: "antenna.radiowaves.left.and.right", version: "1.0", category: "System", installed: true, enabled: true, hasUpdate: false),
-                TweakItem(name: "2nd", desc: "Дата под часами в статус-баре", icon: "clock.fill", version: "1.0", category: "System", installed: false, enabled: false, hasUpdate: false),
-                TweakItem(name: "MilkyWay", desc: "Окна приложений (multitasking)", icon: "macwindow.on.rectangle", version: "1.0", category: "System", installed: true, enabled: true, hasUpdate: true),
-                TweakItem(name: "Atria", desc: "Layout домашнего экрана", icon: "square.grid.3x3.fill", version: "1.0", category: "Home", installed: false, enabled: false, hasUpdate: false),
-                TweakItem(name: "Cylinder", desc: "Анимации страниц иконок", icon: "circle.hexagongrid.fill", version: "1.2", category: "Home", installed: true, enabled: true, hasUpdate: false),
-                TweakItem(name: "Themes", desc: "Темы иконок (SnowBoard/Anemone)", icon: "paintbrush.fill", version: "1.0", category: "UI", installed: false, enabled: false, hasUpdate: false),
-                TweakItem(name: "Fonts", desc: "Системные и кастомные шрифты", icon: "textformat", version: "1.0", category: "UI", installed: false, enabled: false, hasUpdate: false),
-                TweakItem(name: "KeyboardStyle", desc: "Стиль клавиатуры во всех приложениях", icon: "keyboard.fill", version: "1.0", category: "UI", installed: false, enabled: false, hasUpdate: false),
-                TweakItem(name: "ClipLog", desc: "История буфера обмена", icon: "doc.on.clipboard.fill", version: "1.0", category: "Utility", installed: false, enabled: false, hasUpdate: false),
-                TweakItem(name: "Dock5", desc: "5 иконок в доке (iPhone Duo)", icon: "dock.rectangle", version: "1.0", category: "Home", installed: false, enabled: false, hasUpdate: false)
-            ]
+            items = Self.defaultItems()
             save()
         }
         syncInstalledStore()
+    }
+
+    static func defaultItems() -> [TweakItem] {
+        func t(_ name: String, _ desc: String, _ icon: String, _ ver: String, _ cat: String, installed: Bool=false, enabled: Bool=false, update: Bool=false, settings: [TweakSetting]) -> TweakItem {
+            TweakItem(name: name, desc: desc, icon: icon, version: ver, category: cat, installed: installed, enabled: enabled, hasUpdate: update, settings: settings)
+        }
+        func tg(_ key:String,_ title:String,_ on:Bool=true) -> TweakSetting { TweakSetting(key:key,title:title,type:"toggle",boolValue:on,doubleValue:0) }
+        func sl(_ key:String,_ title:String,_ v:Double) -> TweakSetting { TweakSetting(key:key,title:title,type:"slider",boolValue:true,doubleValue:v) }
+
+        return [
+            t("NetHUD", "Скорость сети в статус-баре", "antenna.radiowaves.left.and.right", "1.0", "System", installed:true, enabled:true, settings:[tg("upload","Показывать upload"), tg("download","Показывать download"), sl("opacity","Прозрачность",0.9)]),
+            t("2nd", "Дата под часами в статус-баре", "clock.fill", "1.0", "System", settings:[tg("showDate","Показывать дату"), tg("showDay","Показывать день недели"), sl("size","Размер текста",0.5)]),
+            t("MilkyWay", "Окна приложений (multitasking)", "macwindow.on.rectangle", "1.0", "System", installed:true, enabled:true, update:true, settings:[tg("blur","Размытие фона"), tg("gestures","Жесты управления"), sl("scale","Размер окна",0.7)]),
+            t("Atria", "Layout домашнего экрана", "square.grid.3x3.fill", "1.0", "Home", settings:[tg("hideLabels","Скрыть подписи"), tg("customGrid","Своя сетка"), sl("iconScale","Размер иконок",0.8)]),
+            t("Cylinder", "Анимации страниц иконок", "circle.hexagongrid.fill", "1.2", "Home", installed:true, enabled:true, settings:[tg("random","Случайный эффект"), tg("haptics","Хаптика при свайпе"), sl("speed","Скорость анимации",0.6)]),
+            t("Themes", "Темы иконок (SnowBoard/Anemone)", "paintbrush.fill", "1.0", "UI", settings:[tg("autoApply","Авто-применение"), tg("mask","Маска иконок"), sl("radius","Скругление",0.8)]),
+            t("Fonts", "Системные и кастомные шрифты", "textformat", "1.0", "UI", settings:[tg("systemWide","Во всей системе"), tg("bold","Жирный стиль"), sl("size","Размер шрифта",0.55)]),
+            t("KeyboardStyle", "Стиль клавиатуры во всех приложениях", "keyboard.fill", "1.0", "UI", settings:[tg("dark","Тёмная клавиатура"), tg("glow","Подсветка клавиш"), sl("opacity","Прозрачность",0.85)]),
+            t("ClipLog", "История буфера обмена", "doc.on.clipboard.fill", "1.0", "Utility", settings:[tg("images","Сохранять картинки"), tg("autoClean","Авто-очистка"), sl("limit","Лимит записей",0.4)]),
+            t("Dock5", "5 иконок в доке (iPhone Duo)", "dock.rectangle", "1.0", "Home", settings:[tg("transparent","Прозрачный док"), tg("bounce","Анимация нажатия"), sl("spacing","Отступ иконок",0.5)]),
+
+            // cool custom tweaks
+            t("LaraGlow", "Фиолетовое свечение интерфейса laraTweak-стиля", "sparkles", "1.0", "UI", settings:[tg("icons","Свечение иконок"), tg("widgets","Свечение виджетов"), sl("power","Сила свечения",0.75)]),
+            t("PurpleDock", "Стеклянный док с фиолетовым неоном", "light.max", "1.0", "Home", settings:[tg("neon","Неоновая рамка"), tg("blur","Blur фон"), sl("intensity","Интенсивность",0.7)]),
+            t("SnapCam", "Быстрые жесты камеры и скриншота", "camera.fill", "1.0", "Utility", settings:[tg("doubleTap","Двойной тап"), tg("silent","Тихий скриншот"), sl("delay","Задержка",0.2)]),
+            t("NoAdsKit", "Блокировка рекламы в поддерживаемых приложениях", "hand.raised.fill", "1.0", "Utility", settings:[tg("web","Блок в WebView"), tg("apps","Блок в приложениях"), sl("aggressive","Агрессивность",0.6)]),
+            t("BatteryAura", "Красивая анимация зарядки и батареи", "battery.100.bolt", "1.0", "UI", settings:[tg("charging","Эффект зарядки"), tg("lowPower","Эффект low power"), sl("glow","Яркость",0.65)]),
+            t("DynamicIsland+", "Доп. кнопки и быстрые действия у островка", "capsule.fill", "1.0", "System", settings:[tg("tapAction","Тап-действие"), tg("longPress","Долгое нажатие"), sl("size","Размер панели",0.5)]),
+            t("ChargeFX", "Звук и вибрация при подключении зарядки", "bolt.fill", "1.0", "System", settings:[tg("sound","Звук"), tg("haptic","Вибрация"), sl("volume","Громкость",0.6)]),
+            t("FreezeLastSeen", "Скрывает статус 'был в сети' в мессенджерах", "eye.slash.fill", "1.0", "Privacy", settings:[tg("telegram","Telegram"), tg("whatsapp","WhatsApp"), tg("instagram","Instagram")])
+        ]
     }
 
     var filtered: [TweakItem] {
@@ -74,22 +114,46 @@ final class TweaksStore: ObservableObject {
                 items[idx].hasUpdate = false
                 items[idx].version = bumpVersion(items[idx].version)
                 message = "\(items[idx].name) обновлён."
+                save(); syncInstalledStore(); requestApply()
             } else {
-                selected = items[idx] // open settings
+                // quick toggle from main button too
+                items[idx].enabled.toggle()
+                selected = items[idx]
+                save(); syncInstalledStore(); requestApply()
             }
         } else {
             items[idx].installed = true
             items[idx].enabled = true
-            message = "\(items[idx].name) установлен."
+            message = "\(items[idx].name) установлен и включён."
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            save(); syncInstalledStore(); requestApply()
         }
-        save()
-        syncInstalledStore()
+    }
+
+    private func requestApply() {
+        // Best-effort: ask engine to apply. Safe if already injected / unavailable.
+        inject_in_background { _ in }
+    }
+
+    func openSettings(_ item: TweakItem) {
+        guard let fresh = items.first(where: { $0.id == item.id }) else { return }
+        selected = fresh
     }
 
     func toggleEnabled(_ item: TweakItem, value: Bool) {
         guard let idx = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[idx].enabled = value
+        if selected?.id == item.id { selected = items[idx] }
+        save(); syncInstalledStore()
+        requestApply()
+    }
+
+    func updateSetting(item: TweakItem, settingKey: String, boolValue: Bool? = nil, doubleValue: Double? = nil) {
+        guard let idx = items.firstIndex(where: { $0.id == item.id }) else { return }
+        guard let sIdx = items[idx].settings.firstIndex(where: { $0.key == settingKey }) else { return }
+        if let b = boolValue { items[idx].settings[sIdx].boolValue = b }
+        if let d = doubleValue { items[idx].settings[sIdx].doubleValue = d }
+        if selected?.id == item.id { selected = items[idx] }
         save(); syncInstalledStore()
     }
 
@@ -107,6 +171,40 @@ final class TweaksStore: ObservableObject {
         if let data = try? JSONEncoder().encode(items) {
             UserDefaults.standard.set(data, forKey: key)
         }
+        applyPrefsBridge()
+    }
+
+    /// Bridge SwiftUI toggles to jinsb engine prefs (pref.<tweak>.<key>) so injected tweaks can read them.
+    private func applyPrefsBridge() {
+        let d = UserDefaults.standard
+        for item in items {
+            // Common enabled flag (used by our UI; real tweaks may read their own keys)
+            d.set(item.enabled && item.installed, forKey: "pref.\(item.name).enabled")
+            d.set(item.installed, forKey: "pref.\(item.name).installed")
+            // Mirror known per-tweak keys to real schema names where possible
+            for setting in item.settings {
+                let k = "pref.\(item.name).\(setting.key)"
+                if setting.type == "slider" {
+                    d.set(setting.doubleValue, forKey: k)
+                } else {
+                    d.set(setting.boolValue, forKey: k)
+                }
+            }
+            // Special mappings for built-in jinsb tweaks
+            switch item.name {
+            case "NetHUD":
+                d.set(item.enabled && item.installed, forKey: "pref.NetHUD.enabled")
+            case "Atria":
+                if let s = item.settings.first(where: {$0.key=="hideLabels"}) { d.set(s.boolValue, forKey: "pref.Atria.hideLabels") }
+            case "Themes":
+                if let s = item.settings.first(where: {$0.key=="autoApply"}) { d.set(s.boolValue, forKey: "pref.Themes.autoApply") }
+            case "Fonts":
+                if let s = item.settings.first(where: {$0.key=="size"}) { d.set(s.doubleValue * 100, forKey: "pref.Fonts.size") }
+            default: break
+            }
+        }
+        d.synchronize()
+        NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: nil)
     }
 
     func syncInstalledStore() {
@@ -117,7 +215,7 @@ final class TweaksStore: ObservableObject {
             UserDefaults.standard.set(data, forKey: "lara.installed.items")
         }
         UserDefaults.standard.set(installed.filter{$0.enabled}.map{$0.name}, forKey: "lara.installed.tweaks")
-        UserDefaults.standard.set(items.filter{$0.installed}.count, forKey: "lara.installed.count")
+        UserDefaults.standard.set(installed.count, forKey: "lara.installed.count")
     }
 
     private func bumpVersion(_ v: String) -> String {
@@ -208,49 +306,66 @@ struct TweaksCatalogView: View {
 
     private func tweakRow(_ item: TweakItem) -> some View {
         LaraCard(padding: 14) {
-            HStack(spacing: 14) {
-                Image(systemName: item.icon)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color(red:0.82, green:0.73, blue:1.0))
-                    .frame(width: 42, height: 42)
-                    .background(Color(red:0.12, green:0.09, blue:0.19))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.name).font(.system(size: 15, weight: .bold)).foregroundStyle(LaraTheme.text)
-                    Text(item.desc).font(.system(size: 12)).foregroundStyle(LaraTheme.muted).lineLimit(2)
-                    Text(item.installed ? (item.enabled ? "Установлен • включён" : "Установлен • выключен") : "Не установлен")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(item.installed ? LaraTheme.good : LaraTheme.muted)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    Image(systemName: item.icon)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Color(red:0.82, green:0.73, blue:1.0))
+                        .frame(width: 42, height: 42)
+                        .background(Color(red:0.12, green:0.09, blue:0.19))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.name).font(.system(size: 15, weight: .bold)).foregroundStyle(LaraTheme.text)
+                        Text(item.desc).font(.system(size: 12)).foregroundStyle(LaraTheme.muted).lineLimit(2)
+                        Text(item.installed ? (item.enabled ? "Установлен • включён" : "Установлен • выключен") : "Не установлен • есть настройки")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(item.installed ? LaraTheme.good : LaraTheme.muted)
+                    }
+                    Spacer()
                 }
-                Spacer()
-                Button {
-                    store.primaryAction(for: item)
-                } label: {
-                    Text(buttonTitle(for: item))
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(buttonColor(for: item))
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(buttonColor(for: item).opacity(0.14))
-                        .clipShape(Capsule())
+
+                HStack(spacing: 10) {
+                    Button {
+                        store.primaryAction(for: item)
+                    } label: {
+                        Text(primaryTitle(for: item))
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(primaryColor(for: item))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(primaryColor(for: item).opacity(0.14))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(PressScale())
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        store.openSettings(item)
+                    } label: {
+                        Label("Настройки", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(LaraTheme.text)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.06))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(PressScale())
                 }
-                .buttonStyle(PressScale())
             }
         }
-        .onTapGesture {
-            if item.installed { store.selected = item }
-        }
     }
 
-    private func buttonTitle(for item: TweakItem) -> String {
+    private func primaryTitle(for item: TweakItem) -> String {
         if !item.installed { return "Get" }
         if item.hasUpdate { return "Update" }
-        return "Настроить"
+        return item.enabled ? "Включён" : "Выключен"
     }
 
-    private func buttonColor(for item: TweakItem) -> Color {
+    private func primaryColor(for item: TweakItem) -> Color {
         if !item.installed { return LaraTheme.purple }
         if item.hasUpdate { return LaraTheme.warn }
-        return LaraTheme.good
+        return item.enabled ? LaraTheme.good : LaraTheme.muted
     }
 }
 
@@ -258,56 +373,92 @@ struct TweakSettingsSheet: View {
     let item: TweakItem
     @ObservedObject var store: TweaksStore
     @Environment(\.dismiss) private var dismiss
-    @State private var enabled: Bool = true
-    @State private var optionA: Bool = true
-    @State private var optionB: Bool = false
-    @State private var intensity: Double = 0.7
+
+    private var liveItem: TweakItem {
+        store.items.first(where: { $0.id == item.id }) ?? item
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Capsule().fill(Color.white.opacity(0.15)).frame(width: 42, height: 5).frame(maxWidth: .infinity).padding(.top, 8)
-                Text(item.name)
+                Text(liveItem.name)
                     .font(.system(size: 28, weight: .bold)).foregroundStyle(LaraTheme.text)
-                Text(item.desc)
+                Text(liveItem.desc)
                     .font(.system(size: 13)).foregroundStyle(LaraTheme.muted)
 
                 LaraCard {
-                    Toggle("Включить твик", isOn: $enabled)
-                        .tint(LaraTheme.purple2)
-                        .foregroundStyle(LaraTheme.text)
-                        .onChange(of: enabled) { _, v in store.toggleEnabled(item, value: v) }
+                    Toggle("Включить твик", isOn: Binding(
+                        get: { liveItem.enabled },
+                        set: { store.toggleEnabled(liveItem, value: $0) }
+                    ))
+                    .tint(LaraTheme.purple2)
+                    .foregroundStyle(LaraTheme.text)
+                    .disabled(!liveItem.installed)
                 }
 
                 LaraCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Настройки")
+                        Text("Настройки твика")
                             .font(.system(size: 16, weight: .bold)).foregroundStyle(LaraTheme.text)
-                        Toggle("Опция A (основная)", isOn: $optionA).tint(LaraTheme.purple2).foregroundStyle(LaraTheme.text)
-                        Toggle("Опция B (доп.)", isOn: $optionB).tint(LaraTheme.purple2).foregroundStyle(LaraTheme.text)
-                        VStack(alignment: .leading) {
-                            Text("Интенсивность: \(Int(intensity*100))%")
+
+                        if liveItem.settings.isEmpty {
+                            Text("Для этого твика настроек нет.")
                                 .font(.system(size: 13)).foregroundStyle(LaraTheme.muted)
-                            Slider(value: $intensity, in: 0...1).tint(LaraTheme.purple)
+                        } else {
+                            ForEach(liveItem.settings) { setting in
+                                if setting.type == "slider" {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text("\(setting.title): \(Int(setting.doubleValue * 100))%")
+                                            .font(.system(size: 13)).foregroundStyle(LaraTheme.muted)
+                                        Slider(value: Binding(
+                                            get: { setting.doubleValue },
+                                            set: { store.updateSetting(item: liveItem, settingKey: setting.key, doubleValue: $0) }
+                                        ), in: 0...1)
+                                        .tint(LaraTheme.purple)
+                                    }
+                                } else {
+                                    Toggle(setting.title, isOn: Binding(
+                                        get: { setting.boolValue },
+                                        set: { store.updateSetting(item: liveItem, settingKey: setting.key, boolValue: $0) }
+                                    ))
+                                    .tint(LaraTheme.purple2)
+                                    .foregroundStyle(LaraTheme.text)
+                                }
+                            }
                         }
                     }
                 }
 
-                Button(role: .destructive) {
-                    store.uninstall(item)
-                    dismiss()
-                } label: {
-                    Text("Удалить твик")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(LaraTheme.bad.opacity(0.14))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                if !liveItem.installed {
+                    Button {
+                        store.primaryAction(for: liveItem)
+                    } label: {
+                        Text("Установить твик")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(LinearGradient(colors: [LaraTheme.purple2, LaraTheme.purple], startPoint: .top, endPoint: .bottom))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(PressScale())
+                } else {
+                    Button(role: .destructive) {
+                        store.uninstall(liveItem)
+                        dismiss()
+                    } label: {
+                        Text("Удалить твик")
+                            .font(.system(size: 15, weight: .bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(LaraTheme.bad.opacity(0.14))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(PressScale())
                 }
-                .buttonStyle(PressScale())
             }
             .padding(18)
         }
-        .onAppear { enabled = item.enabled }
     }
 }
