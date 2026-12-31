@@ -67,29 +67,117 @@ final class TweaksStore: ObservableObject {
             TweakItem(name: name, desc: desc, icon: icon, version: ver, category: cat, installed: installed, enabled: enabled, hasUpdate: update, settings: settings)
         }
         func tg(_ key:String,_ title:String,_ on:Bool=true) -> TweakSetting { TweakSetting(key:key,title:title,type:"toggle",boolValue:on,doubleValue:0) }
-        func sl(_ key:String,_ title:String,_ v:Double) -> TweakSetting { TweakSetting(key:key,title:title,type:"slider",boolValue:true,doubleValue:v) }
+        func sl(_ key:String,_ title:String,_ v:Double) -> TweakSetting { TweakSetting(key:key,title:title,type:"slider",boolValue:on ? true:true,doubleValue:v) }
 
+        // Только реальные твики из базы jinsb (рабочие при успешном inject на совместимом устройстве).
         return [
-            t("NetHUD", "Скорость сети в статус-баре", "antenna.radiowaves.left.and.right", "1.0", "System", installed:true, enabled:true, settings:[tg("upload","Показывать upload"), tg("download","Показывать download"), sl("opacity","Прозрачность",0.9)]),
-            t("2nd", "Дата под часами в статус-баре", "clock.fill", "1.0", "System", settings:[tg("showDate","Показывать дату"), tg("showDay","Показывать день недели"), sl("size","Размер текста",0.5)]),
-            t("MilkyWay", "Окна приложений (multitasking)", "macwindow.on.rectangle", "1.0", "System", installed:true, enabled:true, update:true, settings:[tg("blur","Размытие фона"), tg("gestures","Жесты управления"), sl("scale","Размер окна",0.7)]),
-            t("Atria", "Layout домашнего экрана", "square.grid.3x3.fill", "1.0", "Home", settings:[tg("hideLabels","Скрыть подписи"), tg("customGrid","Своя сетка"), sl("iconScale","Размер иконок",0.8)]),
-            t("Cylinder", "Анимации страниц иконок", "circle.hexagongrid.fill", "1.2", "Home", installed:true, enabled:true, settings:[tg("random","Случайный эффект"), tg("haptics","Хаптика при свайпе"), sl("speed","Скорость анимации",0.6)]),
-            t("Themes", "Темы иконок (SnowBoard/Anemone)", "paintbrush.fill", "1.0", "UI", settings:[tg("autoApply","Авто-применение"), tg("mask","Маска иконок"), sl("radius","Скругление",0.8)]),
-            t("Fonts", "Системные и кастомные шрифты", "textformat", "1.0", "UI", settings:[tg("systemWide","Во всей системе"), tg("bold","Жирный стиль"), sl("size","Размер шрифта",0.55)]),
-            t("KeyboardStyle", "Стиль клавиатуры во всех приложениях", "keyboard.fill", "1.0", "UI", settings:[tg("dark","Тёмная клавиатура"), tg("glow","Подсветка клавиш"), sl("opacity","Прозрачность",0.85)]),
-            t("ClipLog", "История буфера обмена", "doc.on.clipboard.fill", "1.0", "Utility", settings:[tg("images","Сохранять картинки"), tg("autoClean","Авто-очистка"), sl("limit","Лимит записей",0.4)]),
-            t("Dock5", "5 иконок в доке (iPhone Duo)", "dock.rectangle", "1.0", "Home", settings:[tg("transparent","Прозрачный док"), tg("bounce","Анимация нажатия"), sl("spacing","Отступ иконок",0.5)]),
+            t("NetHUD", "Скорость сети в статус-баре", "antenna.radiowaves.left.and.right", "1.0", "System", installed:true, enabled:true, settings:[
+                TweakSetting(key:"form",title:"Layout (Automatic/Beside/Top)",type:"toggle",boolValue:true,doubleValue:0),
+                sl("fontSize","Размер текста",0.35),
+                sl("topOffset","Отступ сверху",0.05)
+            ]),
+            t("2nd", "Дата под часами в статус-баре", "clock.fill", "1.0", "System", settings:[
+                tg("showDate","Показывать дату",true),
+                sl("timeSize","Размер времени",0.45),
+                sl("dateSize","Размер даты",0.25)
+            ]),
+            t("MilkyWay", "Окна приложений (multitasking)", "macwindow.on.rectangle", "1.0", "System", installed:true, enabled:true, update:false, settings:[
+                tg("enabled","Включить MilkyWay",true),
+                tg("gestures","Жесты управления",true),
+                sl("scale","Размер окна",0.7)
+            ]),
+            t("Atria", "Layout домашнего экрана", "square.grid.3x3.fill", "1.0", "Home", settings:[
+                tg("hideLabels","Скрыть названия иконок",true),
+                tg("hideLabelsFolders","Скрыть названия в папках",true),
+                tg("hideLabelsAppLibrary","Скрыть названия в App Library",true),
+                tg("showWelcome","Welcome текст",true)
+            ]),
+            t("Cylinder", "Анимации страниц иконок", "circle.hexagongrid.fill", "1.2", "Home", installed:true, enabled:true, settings:[
+                tg("enabled","Включить Cylinder",true),
+                tg("random","Случайный эффект",false),
+                sl("speed","Скорость анимации",0.6)
+            ]),
+            t("Dock5", "5 иконок в доке (iPhone Duo)", "dock.rectangle", "1.0", "Home", settings:[
+                tg("enabled","Включить Dock5",true),
+                sl("spacing","Отступ иконок",0.5)
+            ]),
+            t("DuoMirror", "Режим для левой руки / Reachability", "rectangle.lefthalf.inset.filled", "1.0", "System", settings:[
+                tg("leftHanded","Dock слева",true),
+                tg("moveGrid","Сдвинуть сетку",true),
+                tg("reach","Reachability",true),
+                sl("reachEdge","Ширина края",0.5)
+            ]),
+            t("RealActionButton", "Настройка Action Button", "button.programmable", "1.0", "System", settings:[
+                tg("enabled","Включить RealActionButton",true),
+                sl("timeout","Время второго нажатия",0.25)
+            ]),
+            t("ClipLog", "История буфера обмена", "doc.on.clipboard.fill", "1.0", "Utility", settings:[
+                tg("images","Сохранять картинки",true),
+                tg("paste","Вставлять сразу",true),
+                sl("items","Лимит записей",0.33)
+            ]),
+            t("Themes", "Темы иконок (SnowBoard/Anemone)", "paintbrush.fill", "1.0", "UI", settings:[
+                tg("enabled","Включить Themes",true),
+                tg("mask","Маска иконок",false)
+            ]),
+            t("Fonts", "Системные и кастомные шрифты", "textformat", "1.0", "UI", settings:[
+                tg("enabled","Включить Fonts",true),
+                sl("size","Размер шрифта (%)",0.5)
+            ]),
+            t("KeyboardStyle", "Стиль клавиатуры во всех приложениях", "keyboard.fill", "1.0", "UI", settings:[
+                tg("dark","Тёмная клавиатура",true),
+                tg("glow","Подсветка клавиш",false),
+                sl("opacity","Прозрачность",0.85)
+            ]),
+            t("ClearDock", "Убирает фон у плавающего дока", "dock.rectangle", "1.0", "Home", settings:[
+                tg("enabled","Включить ClearDock",true)
+            ]),
+            t("LabelFade", "Скрывает/затухает подписи иконок", "textformat.size.smaller", "1.0", "UI", settings:[
+                tg("hideLabels","Скрыть подписи",true),
+                sl("opacity","Прозрачность подписей",0.2)
+            ]),
+            t("NoPageDots", "Скрывает точки страниц", "ellipsis", "1.0", "Home", settings:[
+                tg("enabled","Скрыть точки страниц",true)
+            ]),
 
-            // cool custom tweaks
-            t("LaraGlow", "Фиолетовое свечение интерфейса laraTweak-стиля", "sparkles", "1.0", "UI", settings:[tg("icons","Свечение иконок"), tg("widgets","Свечение виджетов"), sl("power","Сила свечения",0.75)]),
-            t("PurpleDock", "Стеклянный док с фиолетовым неоном", "light.max", "1.0", "Home", settings:[tg("neon","Неоновая рамка"), tg("blur","Blur фон"), sl("intensity","Интенсивность",0.7)]),
-            t("SnapCam", "Быстрые жесты камеры и скриншота", "camera.fill", "1.0", "Utility", settings:[tg("doubleTap","Двойной тап"), tg("silent","Тихий скриншот"), sl("delay","Задержка",0.2)]),
-            t("NoAdsKit", "Блокировка рекламы в поддерживаемых приложениях", "hand.raised.fill", "1.0", "Utility", settings:[tg("web","Блок в WebView"), tg("apps","Блок в приложениях"), sl("aggressive","Агрессивность",0.6)]),
-            t("BatteryAura", "Красивая анимация зарядки и батареи", "battery.100.bolt", "1.0", "UI", settings:[tg("charging","Эффект зарядки"), tg("lowPower","Эффект low power"), sl("glow","Яркость",0.65)]),
-            t("DynamicIsland+", "Доп. кнопки и быстрые действия у островка", "capsule.fill", "1.0", "System", settings:[tg("tapAction","Тап-действие"), tg("longPress","Долгое нажатие"), sl("size","Размер панели",0.5)]),
-            t("ChargeFX", "Звук и вибрация при подключении зарядки", "bolt.fill", "1.0", "System", settings:[tg("sound","Звук"), tg("haptic","Вибрация"), sl("volume","Громкость",0.6)]),
-            t("FreezeLastSeen", "Скрывает статус 'был в сети' в мессенджерах", "eye.slash.fill", "1.0", "Privacy", settings:[tg("telegram","Telegram"), tg("whatsapp","WhatsApp"), tg("instagram","Instagram")])
+            // Кастомные твики laraTweak (настройки/профили сохраняются; системный эффект зависит от поддержки движка)
+            t("HyperShade", "Шторка/Control Center в стиле Xiaomi HyperOS 4", "rectangle.topthird.inset.filled", "1.0", "UI", settings:[
+                tg("enabled","Включить HyperShade",true),
+                tg("blur","Размытие фона",true),
+                tg("bigTiles","Большие плитки",true),
+                tg("mediaCard","Медиа-карта",true),
+                sl("corner","Скругление",0.8),
+                sl("opacity","Прозрачность",0.9)
+            ]),
+            t("LaraGlow", "Фиолетовое неоновое свечение интерфейса", "sparkles", "1.0", "UI", settings:[
+                tg("enabled","Включить LaraGlow",true),
+                tg("icons","Свечение иконок",true),
+                tg("widgets","Свечение виджетов",true),
+                sl("power","Сила свечения",0.75)
+            ]),
+            t("PurpleDock", "Стеклянный док с фиолетовым неоном", "light.max", "1.0", "Home", settings:[
+                tg("enabled","Включить PurpleDock",true),
+                tg("neon","Неоновая рамка",true),
+                tg("blur","Blur фон",true),
+                sl("intensity","Интенсивность",0.7)
+            ]),
+            t("BatteryAura", "Красивая анимация зарядки и батареи", "battery.100.bolt", "1.0", "UI", settings:[
+                tg("enabled","Включить BatteryAura",true),
+                tg("charging","Эффект зарядки",true),
+                tg("lowPower","Эффект low power",true),
+                sl("glow","Яркость",0.65)
+            ]),
+            t("ChargeFX", "Звук и вибрация при подключении зарядки", "bolt.fill", "1.0", "System", settings:[
+                tg("enabled","Включить ChargeFX",true),
+                tg("sound","Звук",true),
+                tg("haptic","Вибрация",true),
+                sl("volume","Громкость",0.6)
+            ]),
+            t("SnapCam", "Быстрые жесты камеры и скриншота", "camera.fill", "1.0", "Utility", settings:[
+                tg("enabled","Включить SnapCam",true),
+                tg("doubleTap","Двойной тап",true),
+                tg("silent","Тихий скриншот",true)
+            ])
         ]
     }
 
