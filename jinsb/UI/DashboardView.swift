@@ -65,7 +65,7 @@ struct DashboardView: View {
                     .foregroundStyle(LaraTheme.muted)
             }
             Spacer()
-            LaraLogoMark(size: 44)
+            LaraAvatarView(size: 44)
         }
         .padding(.top, 6)
     }
@@ -73,7 +73,7 @@ struct DashboardView: View {
     private var heroCard: some View {
         LaraCard {
             HStack(spacing: 16) {
-                LaraLogoMark(size: 72)
+                LaraAvatarView(size: 72)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 0) {
                         Text("lara").foregroundStyle(LaraTheme.text)
@@ -93,6 +93,17 @@ struct DashboardView: View {
                     .clipShape(Capsule())
                 }
                 Spacer()
+            }
+        }
+        .background(alignment: .trailing) {
+            if let ui = UIImage(named: "LaraAvatar") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "lara-bg-1024", ofType: "png") ?? "") {
+                Image(uiImage: ui)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 140, height: 140)
+                    .blur(radius: 18)
+                    .opacity(0.18)
+                    .offset(x: 20, y: -10)
             }
         }
         .overlay(alignment: .topTrailing) {

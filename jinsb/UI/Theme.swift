@@ -39,3 +39,28 @@ struct PressScale: ButtonStyle {
             .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
+
+struct LaraAvatarView: View {
+    var size: CGFloat = 96
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [Color(red:0.16, green:0.12, blue:0.27), Color(red:0.08, green:0.06, blue:0.14)], startPoint: .top, endPoint: .bottom))
+            if let ui = UIImage(named: "LaraAvatar") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "lara-avatar", ofType: "jpg") ?? "") {
+                Image(uiImage: ui)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                Text("L")
+                    .font(.system(size: size * 0.52, weight: .black, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: [Color(red:0.96, green:0.94, blue:1.0), LaraTheme.purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            Circle()
+                .stroke(LinearGradient(colors: [LaraTheme.purple.opacity(0.9), Color.white.opacity(0.15)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: LaraTheme.purple2.opacity(0.45), radius: 24, y: 10)
+    }
+}

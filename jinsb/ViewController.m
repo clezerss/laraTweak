@@ -69,7 +69,12 @@ static NSString *const kReturnHome = @"returnToHomeScreen";
 // Set while an injection is in flight and for a minute after it; a relaunch that still sees it was a respring or a crash,
 // so inject-on-launch waits for the user instead of walking into the same failure again.
 static NSString *const kUnsettled = @"injectUnsettled";
-static BOOL pref_on(NSString *key) { return [NSUserDefaults.standardUserDefaults boolForKey:key]; }
+static BOOL pref_on(NSString *key) {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    // laraTweak: auto-inject ON by default so user can toggle tweaks right away.
+    if ([key isEqualToString:kInjectOnLaunch] && [d objectForKey:key] == nil) return YES;
+    return [d boolForKey:key];
+}
 static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefaults setBool:on forKey:key]; CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication); }
 
 @interface JinsbSettingsViewController : UITableViewController

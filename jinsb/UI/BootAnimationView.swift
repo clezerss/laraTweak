@@ -84,7 +84,7 @@ struct BootAnimationView: View {
 
             // logo reveal
             VStack(spacing: 14) {
-                LaraLogoMark(size: 96)
+                LaraAvatarView(size: 110)
                 HStack(spacing: 0) {
                     Text("lara").foregroundStyle(LaraTheme.text)
                     Text("Tweak").foregroundStyle(LaraTheme.purple)
