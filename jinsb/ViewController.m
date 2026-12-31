@@ -131,7 +131,12 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
     // last run did not end during or right after an injection - otherwise a tweak that takes SpringBoard down would do it
     // again before the user can turn it off.
     BOOL byArgs = [args containsObject:@"inject"] || [args containsObject:@"local"] || [args containsObject:@"ktest"] || [args containsObject:@"respring"];
-    if (pref_on(kInjectOnLaunch) && !byArgs) {
+    NSString *bundlePath = NSBundle.mainBundle.bundlePath.lowercaseString;
+    BOOL liveContainer = [bundlePath containsString:@"livecontainer"] || [bundlePath containsString:@"sidecar"];
+    if (liveContainer) {
+        app_log("[LARA] LiveContainer detected: UI mode enabled, auto-inject skipped");
+    }
+    if (pref_on(kInjectOnLaunch) && !byArgs && !liveContainer) {
         if (pref_on(kUnsettled)) app_log("[INJ] inject on launch skipped: the last run ended during or just after an injection");
         else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self inject]; });
     }

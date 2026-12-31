@@ -101,6 +101,12 @@ final class StartupManager: ObservableObject {
             let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first
             let hasDocs = docs != nil
             let hasPrefs = UserDefaults.standard.dictionaryRepresentation().isEmpty == false
+            let bundlePath = Bundle.main.bundlePath.lowercased()
+            let liveContainer = bundlePath.contains("livecontainer") || bundlePath.contains("sidecar")
+            if liveContainer {
+                self.engineStatus = "LiveContainer mode (UI only)"
+                return .warning("LiveContainer обнаружен: UI работает, но движок инжекта может не работать")
+            }
             if hasDocs && hasPrefs {
                 return .success("Files/Prefs OK")
             }
