@@ -16,9 +16,21 @@ struct InstalledTweaksView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Installed").font(.system(size: 32, weight: .heavy, design: .rounded)).foregroundStyle(LaraTheme.text)
-                    Text("Установленные твики").font(.system(size: 13)).foregroundStyle(LaraTheme.muted)
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Installed").font(.system(size: 32, weight: .heavy, design: .rounded)).foregroundStyle(LaraTheme.text)
+                        Text("Установленные твики").font(.system(size: 13)).foregroundStyle(LaraTheme.muted)
+                    }
+                    Spacer()
+                    Button { load() } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(LaraTheme.purple)
+                            .frame(width: 40, height: 40)
+                            .background(LaraTheme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(PressScale())
                 }
                 .padding(.top, 14)
 
@@ -34,20 +46,30 @@ struct InstalledTweaksView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(item.name).font(.system(size: 15, weight: .bold)).foregroundStyle(LaraTheme.text)
                                 Text(item.note).font(.system(size: 12)).foregroundStyle(LaraTheme.muted)
+                                Text(item.enabled ? "Включён" : "Выключен")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(item.enabled ? LaraTheme.good : LaraTheme.muted)
                             }
                             Spacer()
                             Toggle("", isOn: $item.enabled)
                                 .labelsHidden()
                                 .tint(LaraTheme.purple2)
-                                .onChange(of: item.enabled) { _, _ in save() }
+                                .onChange(of: item.enabled) { _, _ in
+                                    save()
+                                    syncCatalog(name: item.name, enabled: item.enabled)
+                                }
                         }
                     }
                 }
 
                 if tweaks.isEmpty {
                     LaraCard {
-                        Text("Пока нет сохранённых установленных твиков. Открой каталог и добавь нужные.")
-                            .font(.system(size: 14)).foregroundStyle(LaraTheme.muted)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Пока нет установленных твиков")
+                                .font(.system(size: 16, weight: .bold)).foregroundStyle(LaraTheme.text)
+                            Text("Открой вкладку Tweaks, нажми Get — и твик появится здесь. Потом можно включать/выключать.")
+                                .font(.system(size: 13)).foregroundStyle(LaraTheme.muted)
+                        }
                     }
                 }
 
@@ -60,17 +82,11 @@ struct InstalledTweaksView: View {
 
     private func load() {
         if let data = UserDefaults.standard.data(forKey: key),
-           let decoded = try? JSONDecoder().decode([InstalledTweak].self, from: data), !decoded.isEmpty {
+           let decoded = try? JSONDecoder().decode([InstalledTweak].self, from: data) {
             tweaks = decoded
             return
         }
-        tweaks = [
-            InstalledTweak(name: "NetHUD", enabled: true, version: "1.0", note: "Активен • скорость сети в статус-баре"),
-            InstalledTweak(name: "Cylinder", enabled: true, version: "1.2", note: "Активен • анимации страниц"),
-            InstalledTweak(name: "MilkyWay", enabled: true, version: "1.0", note: "Обновление доступно"),
-            InstalledTweak(name: "Fonts", enabled: false, version: "1.0", note: "Выключен")
-        ]
-        save()
+        tweaks = []
     }
 
     private func save() {
@@ -78,6 +94,18 @@ struct InstalledTweaksView: View {
             UserDefaults.standard.set(data, forKey: key)
             let names = tweaks.filter { $0.enabled }.map { $0.name }
             UserDefaults.standard.set(names, forKey: "lara.installed.tweaks")
+            UserDefaults.standard.set(tweaks.count, forKey: "lara.installed.count")
+        }
+    }
+
+    private func syncCatalog(name: String, enabled: Bool) {
+        let catalogKey = "lara.catalog.items"
+        guard let data = UserDefaults.standard.data(forKey: catalogKey),
+              var items = try? JSONDecoder().decode([TweakItem].self, from: data),
+              let idx = items.firstIndex(where: { $0.name == name }) else { return }
+        items[idx].enabled = enabled
+        if let out = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(out, forKey: catalogKey)
         }
     }
 
@@ -88,6 +116,11 @@ struct InstalledTweaksView: View {
         case "MilkyWay": return "macwindow.on.rectangle"
         case "Fonts": return "textformat"
         case "Themes": return "paintbrush.fill"
+        case "Atria": return "square.grid.3x3.fill"
+        case "ClipLog": return "doc.on.clipboard.fill"
+        case "KeyboardStyle": return "keyboard.fill"
+        case "Dock5": return "dock.rectangle"
+        case "2nd": return "clock.fill"
         default: return "shippingbox.fill"
         }
     }

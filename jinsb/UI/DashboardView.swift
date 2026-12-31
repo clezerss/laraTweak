@@ -6,6 +6,15 @@ struct DashboardView: View {
     @Binding var selectedTab: Int
     @State private var showInitSheet = false
     @State private var injectMessage: String? = nil
+    @State private var installedCount: Int = 0
+    @State private var repoCount: Int = 0
+
+    private func refreshStats() {
+        let installed = (try? JSONDecoder().decode([InstalledTweak].self, from: UserDefaults.standard.data(forKey: "lara.installed.items") ?? Data())) ?? []
+        installedCount = installed.count
+        let repos = UserDefaults.standard.stringArray(forKey: "lara.repos") ?? []
+        repoCount = max(repos.count, startup.repoCount)
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -16,9 +25,9 @@ struct DashboardView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     statCard(icon: "checkmark.shield.fill", label: "System Status", value: startup.failed ? "Error" : "Ready", meta: startup.engineStatus, color: startup.failed ? LaraTheme.bad : LaraTheme.good)
-                    statCard(icon: "square.stack.3d.up.fill", label: "Installed", value: "\(startup.installedTweaksCount)", meta: "Tweaks available", color: LaraTheme.purple)
+                    statCard(icon: "square.stack.3d.up.fill", label: "Installed", value: "\(installedCount)", meta: "Tweaks installed", color: LaraTheme.purple)
                     statCard(icon: "arrow.triangle.2.circlepath", label: "Updates", value: "\(startup.updatesCount)", meta: "Available now", color: LaraTheme.warn)
-                    statCard(icon: "shippingbox.fill", label: "Repositories", value: "\(startup.repoCount)", meta: "Sources connected", color: LaraTheme.purple)
+                    statCard(icon: "shippingbox.fill", label: "Repositories", value: "\(repoCount)", meta: "Sources connected", color: LaraTheme.purple)
                 }
 
                 deviceCard
@@ -47,6 +56,8 @@ struct DashboardView: View {
                 .presentationDetents([.medium, .large])
                 .presentationBackground(LaraTheme.bg2)
         }
+        .onAppear { refreshStats() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in refreshStats() }
         .alert("laraTweak", isPresented: Binding(get: { injectMessage != nil }, set: { if !$0 { injectMessage = nil } })) {
             Button("OK", role: .cancel) { injectMessage = nil }
         } message: {
