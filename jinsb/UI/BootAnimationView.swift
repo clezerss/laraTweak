@@ -32,7 +32,19 @@ struct BootAnimationView: View {
             // glow backdrop
             RadialGradient(colors: [LaraTheme.purple2.opacity(0.25), .clear], center: .center, startRadius: 10, endRadius: 260)
                 .blur(radius: 20)
-                .opacity(scene >= 1 ? 1 : 0)
+                .opacity(scene >= 1 ? 1 : 0.6)
+
+            // immediate fallback so screen is never "black"
+            VStack(spacing: 12) {
+                LaraAvatarView(size: 88)
+                HStack(spacing: 0) {
+                    Text("lara").foregroundStyle(.white)
+                    Text("Tweak").foregroundStyle(LaraTheme.purple)
+                }
+                .font(.system(size: 30, weight: .heavy, design: .rounded))
+            }
+            .opacity(scene == 0 ? 0.35 : 0.0)
+            .animation(.easeOut(duration: 0.3), value: scene)
 
             // particles
             ForEach(particles) { p in
@@ -104,13 +116,13 @@ struct BootAnimationView: View {
                 VStack(spacing: 10) {
                     HStack {
                         Text(startup.currentStatus)
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundStyle(LaraTheme.muted)
+                            .font(.system(size: 13, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Color.white.opacity(0.85))
                             .lineLimit(1)
                         Spacer()
                         Text("\(Int(startup.progress * 100))%")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(LaraTheme.muted)
+                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(LaraTheme.purple)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
