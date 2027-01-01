@@ -4,6 +4,7 @@
 #include <sys/mount.h>
 #import "ViewController.h"
 #import "Prefs.h"
+#import "LaraBackup.h"
 
 #import "Kernel.h"
 extern int inject_bootstrap(void);  // Inject.m
@@ -125,10 +126,10 @@ static BOOL is_unsettled_now(void) {
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"] style:UIBarButtonItemStylePlain target:self action:@selector(openSettings)];
     self.navigationItem.leftBarButtonItem.accessibilityLabel = T(@"Settings");
     self.navigationItem.rightBarButtonItems = @[
-        [[UIBarButtonItem alloc] initWithTitle:T(@"Inject") style:UIBarButtonItemStyleDone target:self action:@selector(inject)],
+        [[UIBarButtonItem alloc] initWithTitle:@"Применить" style:UIBarButtonItemStyleDone target:self action:@selector(applyTweaks)],
         [[UIBarButtonItem alloc] initWithTitle:T(@"Respring") style:UIBarButtonItemStylePlain target:self action:@selector(respring)],
         [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"] style:UIBarButtonItemStylePlain target:self action:@selector(shareLog:)],
-        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"trash"] style:UIBarButtonItemStylePlain target:self action:@selector(clean)] ];
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"folder"] style:UIBarButtonItemStylePlain target:self action:@selector(configMenu:)] ];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
     // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
     // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
@@ -185,6 +186,43 @@ static BOOL is_unsettled_now(void) {
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[file] applicationActivities:nil];
     share.popoverPresentationController.barButtonItem = item; [self presentViewController:share animated:YES completion:nil];
 }
+
+- (void)applyTweaks {
+    [LaraBackup backupNow];
+    app_log("[LARA] apply: restoring config and injecting");
+    [self inject];
+}
+
+- (void)configMenu:(UIBarButtonItem *)item {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Конфиг твиков" message:@"Бэкап сохраняется автоматически. Можно экспортировать/импортировать JSON." preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:@"Экспорт конфига" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        NSURL *url = [LaraBackup exportURL];
+        if (!url) { [self alert:@"Конфиг" text:@"Не удалось создать бэкап." action:nil]; return; }
+        UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+        share.popoverPresentationController.barButtonItem = item;
+        [self presentViewController:share animated:YES completion:nil];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Импорт конфига" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.json", @"public.text", @"public.data"] inMode:UIDocumentPickerModeImport];
+        picker.delegate = (id<UIDocumentPickerDelegate>)self;
+        [self presentViewController:picker animated:YES completion:nil];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Применить (восстановить + инжект)" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        [LaraBackup restoreIfNeeded];
+        [self inject];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.barButtonItem = item;
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *url = urls.firstObject;
+    if (!url) return;
+    BOOL ok = [LaraBackup importFromURL:url];
+    [self alert:@"Конфиг" text:ok ? @"Конфиг импортирован. Нажми «Применить»." : @"Не удалось импортировать конфиг." action:nil];
+}
+
 - (void)inject {
     // A second injection into a SpringBoard whose main thread already waits on this app's hooks borrows that very
     // thread again and stops it for good: the phone freezes. Once per run of the app is all it takes.

@@ -2,7 +2,7 @@
 #import <UIKit/UIKit.h>
 @interface ViewController : UIViewController       // storyboard placeholder
 @end
-@interface MainViewController : UIViewController
+@interface MainViewController : UIViewController <UIDocumentPickerDelegate>
 + (instancetype)shared;      // one for the app: a shortcut may have started the injection before there is a window
 @end
 void respring_present(UIViewController *host);     // Respring.m
