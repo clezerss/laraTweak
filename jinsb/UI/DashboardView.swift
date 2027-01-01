@@ -46,6 +46,34 @@ struct DashboardView: View {
 
                 injectCard
 
+                LaraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Безопасность")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(LaraTheme.text)
+                        Text("Если был паник/ребут после твика (например Cylinder), не включай проблемный твик снова. После крэша авто-инжект пропускается один раз — это защита от цикла.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(LaraTheme.muted)
+                        Button {
+                            let d = UserDefaults.standard
+                            d.set(false, forKey: "injectUnsettled")
+                            d.removeObjectForKey("injectUnsettledAt")
+                            d.set(false, forKey: "injectOnLaunch")
+                            d.synchronize()
+                            injectMessage = "Safe mode: авто-инжект выключен. Открой приложение и включай твики осторожно, по одному."
+                        } label: {
+                            Label("Safe Mode (после паники)", systemImage: "shield.lefthalf.filled")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(LaraTheme.warn)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(LaraTheme.warn.opacity(0.10))
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(PressScale())
+                    }
+                }
+
                 Color.clear.frame(height: 90)
             }
             .padding(.horizontal, 18)
