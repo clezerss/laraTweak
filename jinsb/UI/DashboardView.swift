@@ -53,6 +53,17 @@ struct DashboardView: View {
 
                 LaraCard {
                     VStack(alignment: .leading, spacing: 10) {
+                        Text("После респринга")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(LaraTheme.text)
+                        Text("После респринга SpringBoard твики не могут остаться в системе сами (это лимит iOS/инжекта). Но настройки уже сохранены в бэкапе.\n\nВариант 1: просто открой laraTweak один раз — авто-инжект сам всё применит.\nВариант 2: добавь действие \"Inject laraTweak\" в Shortcuts/авто-автоматизацию и запускай его после респринга.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(LaraTheme.muted)
+                    }
+                }
+
+                LaraCard {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text("Безопасность")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(LaraTheme.text)

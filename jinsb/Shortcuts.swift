@@ -1,5 +1,5 @@
-//  Shortcuts.swift - the action "Inject" for the Shortcuts app, Siri and the Action button: iOS starts jinsb in the
-//  background for it, nothing comes to the screen. (The injection itself: inject_in_background in ViewController.m.)
+//  Shortcuts.swift - the action "Inject" for the Shortcuts app, Siri and the Action button.
+//  iOS starts laraTweak in the background for it. (Injection itself: inject_in_background in ViewController.m.)
 import AppIntents
 
 struct InjectFailure: Error, CustomLocalizedStringResourceConvertible {
@@ -8,8 +8,8 @@ struct InjectFailure: Error, CustomLocalizedStringResourceConvertible {
 }
 
 struct InjectIntent: AppIntent {
-    static let title: LocalizedStringResource = "Inject"
-    static let description = IntentDescription("Starts the tweaks without opening jinsb.")
+    static let title: LocalizedStringResource = "Inject laraTweak"
+    static let description = IntentDescription("Applies laraTweak tweaks without opening the app.")
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult {
@@ -19,8 +19,8 @@ struct InjectIntent: AppIntent {
     }
 }
 
-struct JinsbShortcuts: AppShortcutsProvider {
+struct LaraTweakShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: InjectIntent(), phrases: ["Inject with \(.applicationName)"], shortTitle: "Inject", systemImageName: "syringe")
+        AppShortcut(intent: InjectIntent(), phrases: ["Inject with \(.applicationName)", "Apply tweaks with \(.applicationName)"], shortTitle: "Inject", systemImageName: "bolt.fill")
     }
 }
