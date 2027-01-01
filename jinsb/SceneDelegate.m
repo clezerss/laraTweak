@@ -19,17 +19,37 @@
     self.window = [[UIWindow alloc] initWithWindowScene:ws];
     self.window.backgroundColor = [UIColor blackColor];
 
-    prefs_keep_copy();
-    // Keep legacy log controller alive (it owns launch-arg handling & injection wiring).
-    MainViewController *log = [MainViewController shared];
-    (void)log;
+    @try { prefs_keep_copy(); } @catch (__unused id e) {}
 
-    UIViewController *root = [LaraBridge makeRootViewController];
+    UIViewController *root = nil;
+    @try {
+        root = [LaraBridge makeRootViewController];
+    } @catch (__unused id e) {
+        root = nil;
+    }
+    if (!root) {
+        UIViewController *fallback = [UIViewController new];
+        fallback.view.backgroundColor = [UIColor blackColor];
+        UILabel *label = [UILabel new];
+        label.text = @"laraTweak\nЗапуск...";
+        label.numberOfLines = 2;
+        label.textAlignment = NSTextAlignmentCenter;
+        label.textColor = [UIColor whiteColor];
+        label.frame = fallback.view.bounds;
+        label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [fallback.view addSubview:label];
+        root = fallback;
+    }
     self.window.rootViewController = root;
     [self.window makeKeyAndVisible];
 
-    // Ensure log controller runs its viewDidLoad side effects (arg parsing, auto-inject rules).
-    [log loadViewIfNeeded];
+    // Delay legacy controller side effects (auto-inject/arg parsing) so UI appears first.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        @try {
+            MainViewController *log = [MainViewController shared];
+            [log loadViewIfNeeded];
+        } @catch (__unused id e) {}
+    });
 }
 
 - (void)sceneDidDisconnect:(UIScene *)scene {}
