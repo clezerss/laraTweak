@@ -157,9 +157,13 @@ static BOOL is_unsettled_now(void) {
     if (liveContainer) {
         app_log("[LARA] LiveContainer detected: UI mode enabled, auto-inject skipped");
     }
-    if (pref_on(kInjectOnLaunch) && !byArgs && !liveContainer) {
-        if (is_unsettled_now()) app_log("[INJ] inject on launch skipped: the last run ended during or just after an injection");
-        else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self inject]; });
+    // Auto-inject is triggered by the new SwiftUI UI after it fully loads.
+    // Keep manual/arg/shortcut injection paths intact.
+    if ([args containsObject:@"inject_now_legacy"]) {
+        if (pref_on(kInjectOnLaunch) && !byArgs && !liveContainer) {
+            if (is_unsettled_now()) app_log("[INJ] inject on launch skipped: the last run ended during or just after an injection");
+            else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self inject]; });
+        }
     }
 }
 - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
