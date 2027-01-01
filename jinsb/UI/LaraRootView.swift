@@ -5,7 +5,6 @@ struct LaraRootView: View {
     @StateObject private var startup = StartupManager()
     @State private var showBoot = true
     @State private var selectedTab: Int = 0
-    @State private var didAutoInject = false
 
     var body: some View {
         ZStack {
@@ -13,7 +12,6 @@ struct LaraRootView: View {
             if showBoot {
                 BootAnimationView(startup: startup) {
                     withAnimation(.easeInOut(duration: 0.25)) { showBoot = false }
-                    triggerAutoInjectAfterLoad()
                 }
                 .transition(.opacity)
                 .zIndex(2)
@@ -23,15 +21,6 @@ struct LaraRootView: View {
             }
         }
         .preferredColorScheme(.dark)
-    }
-
-    private func triggerAutoInjectAfterLoad() {
-        guard !didAutoInject else { return }
-        didAutoInject = true
-        // Auto-inject only after UI is fully loaded.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            inject_in_background { _ in }
-        }
     }
 }
 
