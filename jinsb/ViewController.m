@@ -248,7 +248,11 @@ void inject_in_background(void (^done)(NSString *why)) {
     dispatch_async(dispatch_get_main_queue(), ^{
         prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = is_unsettled_now();
         if (g_rl_ready) { done(nil); return; }
-        if (is_unsettled_now() && !c.busy) { app_log("[INJ] shortcut: skipped, the last run ended during or just after an injection"); done(T(@"laraTweak was closed during an injection or right after it. Open laraTweak and tap Inject.")); return; }
+        if (is_unsettled_now() && !c.busy) {
+            // Allow explicit shortcut retry: clear stale unsettled flag and continue.
+            app_log("[INJ] shortcut: previous run was unsettled, clearing flag and retrying");
+            mark_unsettled(NO);
+        }
         app_log("[INJ] shortcut: injecting in the background");
         UIApplication *app = UIApplication.sharedApplication; __block UIBackgroundTaskIdentifier task = [app beginBackgroundTaskWithName:@"inject" expirationHandler:^{ app_log("[INJ] shortcut: iOS ends the background time"); [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }];
         [c loadViewIfNeeded]; g_inj_latest = CFAbsoluteTimeGetCurrent() + ([NSProcessInfo.processInfo.arguments containsObject:@"late"] ? 1 : 16);
