@@ -10,8 +10,13 @@ struct DashboardView: View {
     @State private var repoCount: Int = 0
 
     private func refreshStats() {
-        let installed = (try? JSONDecoder().decode([InstalledTweak].self, from: UserDefaults.standard.data(forKey: "lara.installed.items") ?? Data())) ?? []
-        installedCount = installed.count
+        if let data = UserDefaults.standard.data(forKey: "lara.installed.items"),
+           let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            installedCount = arr.count
+        } else {
+            let names = UserDefaults.standard.stringArray(forKey: "lara.installed.tweaks") ?? []
+            installedCount = names.count
+        }
         let repos = UserDefaults.standard.stringArray(forKey: "lara.repos") ?? []
         repoCount = max(repos.count, startup.repoCount)
     }
