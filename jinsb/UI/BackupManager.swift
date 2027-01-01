@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 final class LaraBackupManager {
     static let shared = LaraBackupManager()
@@ -7,7 +8,7 @@ final class LaraBackupManager {
 
     private init() {}
 
-    private var backupURL: URL? {
+    var backupURL: URL? {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent(fileName)
     }
 
@@ -25,10 +26,14 @@ final class LaraBackupManager {
         var prefs: [String: Any] = [:]
         for (k, v) in dict {
             if k.hasPrefix("pref.") || k.hasPrefix("lara.") || k == "injectOnLaunch" || k == "returnToHomeScreen" {
-                prefs[k] = v
+                // Only JSON-safe values
+                if JSONSerialization.isValidJSONObject([ "v": [v] ]) || (v is String) || (v is NSNumber) || (v is Bool) || (v is Int) || (v is Double) || (v is [Any]) || (v is [String: Any]) {
+                    prefs[k] = v
+                }
             }
         }
-        guard let url = backupURL,
+        guard JSONSerialization.isValidJSONObject(prefs),
+              let url = backupURL,
               let data = try? JSONSerialization.data(withJSONObject: prefs, options: [.prettyPrinted, .sortedKeys]) else { return }
         try? data.write(to: url, options: .atomic)
     }
@@ -45,7 +50,6 @@ final class LaraBackupManager {
                 restored += 1
             }
         }
-        // Always keep auto-inject enabled by default unless user explicitly turned it off in backup.
         if d.object(forKey: "injectOnLaunch") == nil {
             d.set(true, forKey: "injectOnLaunch")
         }
@@ -55,12 +59,30 @@ final class LaraBackupManager {
         }
     }
 
-    func forceRestore() {
-        guard let url = backupURL,
-              let data = try? Data(contentsOf: url),
-              let prefs = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+    @discardableResult
+    func importBackup(from url: URL) -> Bool {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url),
+              let prefs = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
         let d = UserDefaults.standard
         for (k, v) in prefs { d.set(v, forKey: k) }
         d.synchronize()
+        backupNow()
+        NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: nil)
+        return true
+    }
+
+    func exportURL() -> URL? {
+        backupNow()
+        guard let url = backupURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("laraTweak-config.json")
+        try? FileManager.default.removeItem(at: temp)
+        do {
+            try FileManager.default.copyItem(at: url, to: temp)
+            return temp
+        } catch {
+            return url
+        }
     }
 }

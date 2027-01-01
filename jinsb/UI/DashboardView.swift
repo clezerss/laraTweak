@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct DashboardView: View {
     @ObservedObject var startup: StartupManager
@@ -8,6 +9,9 @@ struct DashboardView: View {
     @State private var injectMessage: String? = nil
     @State private var installedCount: Int = 0
     @State private var repoCount: Int = 0
+    @State private var showImporter = false
+    @State private var showShare = false
+    @State private var exportDoc: URL? = nil
 
     private func refreshStats() {
         if let data = UserDefaults.standard.data(forKey: "lara.installed.items"),
@@ -50,6 +54,64 @@ struct DashboardView: View {
                 }
 
                 injectCard
+
+                LaraCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Бэкап / конфиг")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(LaraTheme.text)
+                        Text("Настройки твиков сохраняются автоматически. Можно экспортировать конфиг и импортировать на другом устройстве. После перезахода просто нажми «Применить».")
+                            .font(.system(size: 12))
+                            .foregroundStyle(LaraTheme.muted)
+                        HStack(spacing: 10) {
+                            Button {
+                                LaraBackupManager.shared.backupNow()
+                                exportDoc = LaraBackupManager.shared.exportURL()
+                                showShare = exportDoc != nil
+                                if exportDoc == nil { injectMessage = "Не удалось создать файл бэкапа." }
+                            } label: {
+                                Label("Экспорт", systemImage: "square.and.arrow.up")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(Color.white.opacity(0.06))
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                            }
+                            .buttonStyle(PressScale())
+
+                            Button {
+                                showImporter = true
+                            } label: {
+                                Label("Импорт", systemImage: "square.and.arrow.down")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(Color.white.opacity(0.06))
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                            }
+                            .buttonStyle(PressScale())
+                        }
+                        Button {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            LaraBackupManager.shared.restoreIfNeeded()
+                            injectMessage = "Применение запущено… Настройки восстановлены, твики применяются."
+                            inject_in_background { why in
+                                DispatchQueue.main.async {
+                                    injectMessage = why ?? "Настройки восстановлены и применены. Если инжект прошёл успешно — твики вернулись."
+                                }
+                            }
+                        } label: {
+                            Label("Применить твики", systemImage: "checkmark.seal.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(LinearGradient(colors: [LaraTheme.purple2, LaraTheme.purple], startPoint: .top, endPoint: .bottom))
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(PressScale())
+                    }
+                }
 
                 LaraCard {
                     VStack(alignment: .leading, spacing: 10) {
@@ -102,6 +164,20 @@ struct DashboardView: View {
         }
         .onAppear { refreshStats() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in refreshStats() }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json, .plainText, .data]) { result in
+            switch result {
+            case .success(let url):
+                let ok = LaraBackupManager.shared.importBackup(from: url)
+                injectMessage = ok ? "Конфиг импортирован. Нажми «Применить твики»." : "Не удалось импортировать конфиг."
+            case .failure:
+                injectMessage = "Импорт отменён или не удался."
+            }
+        }
+        .sheet(isPresented: $showShare) {
+            if let exportDoc {
+                ShareSheet(items: [exportDoc])
+            }
+        }
         .alert("laraTweak", isPresented: Binding(get: { injectMessage != nil }, set: { if !$0 { injectMessage = nil } })) {
             Button("OK", role: .cancel) { injectMessage = nil }
         } message: {
@@ -344,4 +420,12 @@ struct StartupDetailsSheet: View {
         Image(systemName: name).foregroundStyle(color).font(.system(size: 18))
             .frame(width: 24)
     }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
