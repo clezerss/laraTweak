@@ -62,7 +62,7 @@ struct DashboardView: View {
                         Button {
                             let d = UserDefaults.standard
                             d.set(false, forKey: "injectUnsettled")
-                            d.removeObjectForKey("injectUnsettledAt")
+                            d.removeObject(forKey: "injectUnsettledAt")
                             d.set(false, forKey: "injectOnLaunch")
                             d.synchronize()
                             injectMessage = "Safe mode: авто-инжект выключен. Открой приложение и включай твики осторожно, по одному."
