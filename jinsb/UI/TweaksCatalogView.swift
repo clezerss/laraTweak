@@ -67,7 +67,7 @@ final class TweaksStore: ObservableObject {
             TweakItem(name: name, desc: desc, icon: icon, version: ver, category: cat, installed: installed, enabled: enabled, hasUpdate: update, settings: settings)
         }
         func tg(_ key:String,_ title:String,_ on:Bool=true) -> TweakSetting { TweakSetting(key:key,title:title,type:"toggle",boolValue:on,doubleValue:0) }
-        func sl(_ key:String,_ title:String,_ v:Double) -> TweakSetting { TweakSetting(key:key,title:title,type:"slider",boolValue:on ? true:true,doubleValue:v) }
+        func sl(_ key:String,_ title:String,_ v:Double) -> TweakSetting { TweakSetting(key:key,title:title,type:"slider",boolValue:true,doubleValue:v) }
 
         // Только реальные твики из базы jinsb (рабочие при успешном inject на совместимом устройстве).
         return [
