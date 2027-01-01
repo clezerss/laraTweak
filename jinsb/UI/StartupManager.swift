@@ -58,7 +58,6 @@ final class StartupManager: ObservableObject {
 
     init() {
         steps = stepTitles.map { LaraInitStep(title: $0) }
-        LaraBackupManager.shared.start()
     }
 
     func run() async {

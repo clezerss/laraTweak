@@ -60,6 +60,11 @@ struct MainTabView: View {
         }
         .ignoresSafeArea(.keyboard)
         .background(LaraTheme.bgGradient.ignoresSafeArea())
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                LaraBackupManager.shared.start()
+            }
+        }
     }
 
     @ViewBuilder
