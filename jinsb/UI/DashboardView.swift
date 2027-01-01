@@ -229,9 +229,10 @@ struct DashboardView: View {
 
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        injectMessage = "Применение запущено… Подожди немного и проверь твики."
                         inject_in_background { why in
                             DispatchQueue.main.async {
-                                injectMessage = why ?? "Запрос инъекции отправлен. Смотри лог для деталей."
+                                injectMessage = why ?? "Применение запущено. Если инжект прошёл успешно — твики должны примениться. Смотри лог для деталей."
                             }
                         }
                     } label: {

@@ -62,14 +62,17 @@ struct LogsView: View {
                     .foregroundStyle(LaraTheme.purple)
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView {
                     Text(logText.isEmpty ? "Лог пока пустой." : logText)
                         .font(.system(size: 11, weight: .regular, design: .monospaced))
                         .foregroundStyle(Color(red:0.78, green:0.75, blue:0.84))
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(14)
                 }
-                .frame(minHeight: 260, alignment: .topLeading)
+                .frame(minHeight: 260, maxHeight: 420, alignment: .topLeading)
                 .background(Color(red:0.05, green:0.05, blue:0.07))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(LaraTheme.line))
                 .clipShape(RoundedRectangle(cornerRadius: 18))

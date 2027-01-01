@@ -69,6 +69,7 @@ static NSString *const kReturnHome = @"returnToHomeScreen";
 // Set while an injection is in flight and for a minute after it; a relaunch that still sees it was a respring or a crash,
 // so inject-on-launch waits for the user instead of walking into the same failure again.
 static NSString *const kUnsettled = @"injectUnsettled";
+static NSString *const kUnsettledAt = @"injectUnsettledAt";
 static BOOL pref_on(NSString *key) {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     // laraTweak: auto-inject ON by default so user can toggle tweaks right away.
@@ -76,6 +77,26 @@ static BOOL pref_on(NSString *key) {
     return [d boolForKey:key];
 }
 static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefaults setBool:on forKey:key]; CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication); }
+static void mark_unsettled(BOOL on) {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    [d setBool:on forKey:kUnsettled];
+    if (on) [d setDouble:[[NSDate date] timeIntervalSince1970] forKey:kUnsettledAt];
+    else [d removeObjectForKey:kUnsettledAt];
+    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
+}
+static BOOL is_unsettled_now(void) {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (![d boolForKey:kUnsettled]) return NO;
+    double at = [d doubleForKey:kUnsettledAt];
+    // If app was killed long ago (respring/crash), allow auto-inject again.
+    if (at > 0 && ([[NSDate date] timeIntervalSince1970] - at) > 120) {
+        [d setBool:NO forKey:kUnsettled];
+        [d removeObjectForKey:kUnsettledAt];
+        CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
+        return NO;
+    }
+    return YES;
+}
 
 @interface JinsbSettingsViewController : UITableViewController
 @end
@@ -137,14 +158,14 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
         app_log("[LARA] LiveContainer detected: UI mode enabled, auto-inject skipped");
     }
     if (pref_on(kInjectOnLaunch) && !byArgs && !liveContainer) {
-        if (pref_on(kUnsettled)) app_log("[INJ] inject on launch skipped: the last run ended during or just after an injection");
+        if (is_unsettled_now()) app_log("[INJ] inject on launch skipped: the last run ended during or just after an injection");
         else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self inject]; });
     }
 }
 - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
 - (void)refresh { NSString *t = app_log_text(); if (t.length > 60000) t = [t substringFromIndex:t.length - 60000]; _tv.text = t; [_tv scrollRangeToVisible:NSMakeRange(_tv.text.length, 0)]; }
 // (the respring can take the app down before the system has written a setting changed a moment ago)
-- (void)respring { set_pref(kUnsettled, NO); respring_present(self); }
+- (void)respring { mark_unsettled(NO); respring_present(self); }
 - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
     if (action) [a addAction:action]; [a addAction:[UIAlertAction actionWithTitle:action ? T(@"Cancel") : T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
@@ -167,7 +188,7 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
         UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Already injected") message:T(@"The tweaks are running. To start other tweaks, close this app, open it again and tap Inject.") preferredStyle:UIAlertControllerStyleAlert];
         [a addAction:[UIAlertAction actionWithTitle:T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil]; return;
     }
-    if (_busy) return; _busy = YES; set_pref(kUnsettled, YES); UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
+    if (_busy) return; _busy = YES; mark_unsettled(YES); UIApplication.sharedApplication.idleTimerDisabled = YES;      // (the display stays on while it injects)
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         kernel_run(inject_hook);
         { extern int g_inj_armed, inject_target_phase2(void); if (g_inj_armed) inject_target_phase2(); }       // target mode (an ordinary app), see Inject.m
@@ -212,8 +233,8 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
         } else app_log("=== done ===");
         dispatch_async(dispatch_get_main_queue(), ^{ self->_busy = NO; UIApplication.sharedApplication.idleTimerDisabled = g_rl_ready && !g_rl_keepalive;
             void (^done)(void) = self->_done; self->_done = nil; if (done) done();
-            if (!g_rl_ready) { set_pref(kUnsettled, NO); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ set_pref(kUnsettled, NO); });       // past this, a relaunch is an ordinary one
+            if (!g_rl_ready) { mark_unsettled(NO); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ mark_unsettled(NO); });       // past this, a relaunch is an ordinary one
             if (g_rl_keepalive && pref_on(kReturnHome) && UIApplication.sharedApplication.applicationState == UIApplicationStateActive)
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication performSelector:NSSelectorFromString(@"suspend")]; });
         });
@@ -225,9 +246,9 @@ extern double g_inj_latest;       // Inject.m
 // The action of the Shortcuts app (Shortcuts.swift): iOS has started the app in the background, without a window.
 void inject_in_background(void (^done)(NSString *why)) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
+        prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = is_unsettled_now();
         if (g_rl_ready) { done(nil); return; }
-        if (unsettled && !c.busy) { app_log("[INJ] shortcut: skipped, the last run ended during or just after an injection"); done(T(@"laraTweak was closed during an injection or right after it. Open laraTweak and tap Inject.")); return; }
+        if (is_unsettled_now() && !c.busy) { app_log("[INJ] shortcut: skipped, the last run ended during or just after an injection"); done(T(@"laraTweak was closed during an injection or right after it. Open laraTweak and tap Inject.")); return; }
         app_log("[INJ] shortcut: injecting in the background");
         UIApplication *app = UIApplication.sharedApplication; __block UIBackgroundTaskIdentifier task = [app beginBackgroundTaskWithName:@"inject" expirationHandler:^{ app_log("[INJ] shortcut: iOS ends the background time"); [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }];
         [c loadViewIfNeeded]; g_inj_latest = CFAbsoluteTimeGetCurrent() + ([NSProcessInfo.processInfo.arguments containsObject:@"late"] ? 1 : 16);
