@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 #import "Prefs.h"
 #import "Sources.h"
+#import "AppInject.h"
 
 // Injection / log (ViewController.m)
 void inject_in_background(void (^ _Nonnull done)(NSString * _Nullable why));

@@ -40,7 +40,7 @@ struct DashboardView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     actionCard(icon: "sparkles", title: "Browse Tweaks", subtitle: "Каталог и поиск по репозиториям") { selectedTab = 1 }
                     actionCard(icon: "shippingbox.fill", title: "Manage Sources", subtitle: "Добавить, обновить, проверить URL") { selectedTab = 2 }
-                    actionCard(icon: "square.stack.fill", title: "Installed Tweaks", subtitle: "Управление и удаление") { selectedTab = 3 }
+                    actionCard(icon: "app.badge.checkmark.fill", title: "Apps / Inject", subtitle: "Инжект в приложения") { selectedTab = 3 }
                     actionCard(icon: "doc.text.magnifyingglass", title: "System Logs", subtitle: "Диагностика и статусы") { selectedTab = 4 }
                 }
 

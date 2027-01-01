@@ -34,9 +34,9 @@ struct MainTabView: View {
             GeometryReader { geo in
                 ZStack {
                     tabPage(0) { DashboardView(startup: startup, selectedTab: $selectedTab) }
-                    tabPage(1) { TweaksCatalogView() }
-                    tabPage(2) { SourcesView() }
-                    tabPage(3) { InstalledTweaksView() }
+                    tabPage(1) { RealTweaksTabView() }
+                    tabPage(2) { RealSourcesTabView() }
+                    tabPage(3) { RealAppsTabView() }
                     tabPage(4) { LogsView(startup: startup) }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -83,7 +83,7 @@ struct LaraTabBar: View {
         ("house.fill","Home",0),
         ("sparkles","Tweaks",1),
         ("shippingbox.fill","Sources",2),
-        ("square.stack.fill","Installed",3),
+        ("app.badge.checkmark.fill","Apps",3),
         ("doc.text.magnifyingglass","Logs",4)
     ]
 
